@@ -1,0 +1,11 @@
+node_modules/
+
+# what Claude Code writes beside a plugin it loads from a folder: this build's API declarations, for the editor
+.claude-plugin/types/
+
+# a handoff and an off switch written while trying the plugin in this folder
+.claude/HANDOFF.md
+.claude/context-reset.off
+
+.DS_Store
+*.log

@@ -1,0 +1,41 @@
+{
+  "name": "context-reset",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote.",
+  "keywords": [
+    "claude-code",
+    "claude-code-plugin",
+    "context",
+    "tokens",
+    "cost",
+    "agents",
+    "handoff"
+  ],
+  "author": "Family Office",
+  "homepage": "https://github.com/nseidm1/Context-Reset#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nseidm1/Context-Reset.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nseidm1/Context-Reset/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.mjs",
+    "test:engine": "claude plugin test .",
+    "validate": "claude plugin validate .",
+    "charts": "node tools/charts.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm test"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}

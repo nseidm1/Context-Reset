@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="210" viewBox="0 0 860 210" role="img" aria-label="Context read per turn before and after a reset">
+<title>Context read per turn before and after a reset</title>
+<text x="20" y="24" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#8b949e">What the next turn reads, in tokens</text>
+<text x="268" y="69" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e" text-anchor="end">Context at reset, 90th percentile</text>
+<rect x="280" y="50" width="490.0" height="28" rx="3" fill="#d29922"/>
+<text x="778.0" y="69" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#8b949e">588k</text>
+<text x="268" y="115" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e" text-anchor="end">Context at reset, median</text>
+<rect x="280" y="96" width="233.3" height="28" rx="3" fill="#d29922"/>
+<text x="521.3" y="115" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#8b949e">280k</text>
+<text x="268" y="161" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" fill="#8b949e" text-anchor="end">Handoff read back after the reset, median</text>
+<rect x="280" y="142" width="17.5" height="28" rx="3" fill="#2f81f7"/>
+<text x="305.5" y="161" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#8b949e">21k</text>
+<text x="20" y="198" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#8b949e">The median handoff is 92% smaller than the median context it replaces (1375 resets, 2026-11-01 to 2026-12-02).</text>
+</svg>

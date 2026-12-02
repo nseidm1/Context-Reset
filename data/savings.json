@@ -1,0 +1,317 @@
+{
+  "about": "Measured on one machine running long Claude Code sessions (a coordinating agent, a supervisor loop and worker sessions), 2026-10-27 to 2026-12-02. Per reset: saved = (context of the last turn before the reset - context of the first turn after it), for each turn of the window that followed; net = saved - the handoff written once at the cache-write premium. A reset that could not be paired with both windows is left out, never counted as zero. Dollars are each turn priced at its model cache-read rate; the first two days were not priced.",
+  "totals": {
+    "days": 37,
+    "resets": 2116,
+    "netSavedTokens": 61475827225,
+    "netSavedUsd": 11769.26
+  },
+  "contextAtReset": {
+    "resets": 1375,
+    "from": "2026-11-01",
+    "to": "2026-12-02",
+    "p10": 212456,
+    "p50": 280161,
+    "p90": 588310,
+    "max": 962096
+  },
+  "handoffTokensMedian": 21071,
+  "byDay": [
+    {
+      "day": "2026-10-27",
+      "resets": 19,
+      "contextReadWithoutResetTokens": 480914835,
+      "savedTokens": 438262846,
+      "netSavedTokens": 433580815,
+      "netSavedUsd": null
+    },
+    {
+      "day": "2026-10-28",
+      "resets": 49,
+      "contextReadWithoutResetTokens": 1239613394,
+      "savedTokens": 1233655411,
+      "netSavedTokens": 1221344186,
+      "netSavedUsd": null
+    },
+    {
+      "day": "2026-10-29",
+      "resets": 54,
+      "contextReadWithoutResetTokens": 1641995517,
+      "savedTokens": 1442621518,
+      "netSavedTokens": 1407615164,
+      "netSavedUsd": 273.57
+    },
+    {
+      "day": "2026-10-30",
+      "resets": 65,
+      "contextReadWithoutResetTokens": 1779833230,
+      "savedTokens": 1509225300,
+      "netSavedTokens": 1474509483,
+      "netSavedUsd": 289.44
+    },
+    {
+      "day": "2026-10-31",
+      "resets": 64,
+      "contextReadWithoutResetTokens": 1575105439,
+      "savedTokens": 1403171706,
+      "netSavedTokens": 1354282170,
+      "netSavedUsd": 262.64
+    },
+    {
+      "day": "2026-11-01",
+      "resets": 76,
+      "contextReadWithoutResetTokens": 2091728812,
+      "savedTokens": 1738920453,
+      "netSavedTokens": 1682626945,
+      "netSavedUsd": 330.53
+    },
+    {
+      "day": "2026-11-02",
+      "resets": 80,
+      "contextReadWithoutResetTokens": 1399497332,
+      "savedTokens": 1254264003,
+      "netSavedTokens": 1231271895,
+      "netSavedUsd": 244.2
+    },
+    {
+      "day": "2026-11-03",
+      "resets": 79,
+      "contextReadWithoutResetTokens": 1691073043,
+      "savedTokens": 1544469054,
+      "netSavedTokens": 1524568546,
+      "netSavedUsd": 302.14
+    },
+    {
+      "day": "2026-11-04",
+      "resets": 69,
+      "contextReadWithoutResetTokens": 1712291977,
+      "savedTokens": 1714880470,
+      "netSavedTokens": 1696059804,
+      "netSavedUsd": 336.77
+    },
+    {
+      "day": "2026-11-05",
+      "resets": 104,
+      "contextReadWithoutResetTokens": 2190605747,
+      "savedTokens": 2136057327,
+      "netSavedTokens": 2109612512,
+      "netSavedUsd": 417.04
+    },
+    {
+      "day": "2026-11-06",
+      "resets": 110,
+      "contextReadWithoutResetTokens": 3755046312,
+      "savedTokens": 4199632067,
+      "netSavedTokens": 4169922176,
+      "netSavedUsd": 830.15
+    },
+    {
+      "day": "2026-11-07",
+      "resets": 125,
+      "contextReadWithoutResetTokens": 4133638826,
+      "savedTokens": 5397044779,
+      "netSavedTokens": 5360607527,
+      "netSavedUsd": 1062.81
+    },
+    {
+      "day": "2026-11-08",
+      "resets": 111,
+      "contextReadWithoutResetTokens": 2817253191,
+      "savedTokens": 3138392978,
+      "netSavedTokens": 3101100621,
+      "netSavedUsd": 603.05
+    },
+    {
+      "day": "2026-11-09",
+      "resets": 69,
+      "contextReadWithoutResetTokens": 2020149322,
+      "savedTokens": 1918654404,
+      "netSavedTokens": 1892289865,
+      "netSavedUsd": 367.56
+    },
+    {
+      "day": "2026-11-10",
+      "resets": 119,
+      "contextReadWithoutResetTokens": 2019152782,
+      "savedTokens": 2546728388,
+      "netSavedTokens": 2507466052,
+      "netSavedUsd": 487.2
+    },
+    {
+      "day": "2026-11-11",
+      "resets": 95,
+      "contextReadWithoutResetTokens": 2192029032,
+      "savedTokens": 2562800089,
+      "netSavedTokens": 2533735653,
+      "netSavedUsd": 491.79
+    },
+    {
+      "day": "2026-11-12",
+      "resets": 73,
+      "contextReadWithoutResetTokens": 1825110674,
+      "savedTokens": 2447599805,
+      "netSavedTokens": 2426480871,
+      "netSavedUsd": 476.63
+    },
+    {
+      "day": "2026-11-13",
+      "resets": 48,
+      "contextReadWithoutResetTokens": 1801978206,
+      "savedTokens": 1955982510,
+      "netSavedTokens": 1942103461,
+      "netSavedUsd": 382.86
+    },
+    {
+      "day": "2026-11-14",
+      "resets": 62,
+      "contextReadWithoutResetTokens": 1238946361,
+      "savedTokens": 1086389484,
+      "netSavedTokens": 1071460720,
+      "netSavedUsd": 210.7
+    },
+    {
+      "day": "2026-11-15",
+      "resets": 59,
+      "contextReadWithoutResetTokens": 1023748492,
+      "savedTokens": 813571467,
+      "netSavedTokens": 798197439,
+      "netSavedUsd": 153.54
+    },
+    {
+      "day": "2026-11-16",
+      "resets": 38,
+      "contextReadWithoutResetTokens": 1100456951,
+      "savedTokens": 819758279,
+      "netSavedTokens": 810031282,
+      "netSavedUsd": 157.35
+    },
+    {
+      "day": "2026-11-17",
+      "resets": 58,
+      "contextReadWithoutResetTokens": 1149627065,
+      "savedTokens": 1036871388,
+      "netSavedTokens": 1021992625,
+      "netSavedUsd": 198.01
+    },
+    {
+      "day": "2026-11-18",
+      "resets": 34,
+      "contextReadWithoutResetTokens": 987997161,
+      "savedTokens": 898770373,
+      "netSavedTokens": 889644800,
+      "netSavedUsd": 172.79
+    },
+    {
+      "day": "2026-11-19",
+      "resets": 24,
+      "contextReadWithoutResetTokens": 4755692608,
+      "savedTokens": 2598158235,
+      "netSavedTokens": 2591207380,
+      "netSavedUsd": 515.29
+    },
+    {
+      "day": "2026-11-20",
+      "resets": 20,
+      "contextReadWithoutResetTokens": 5057497830,
+      "savedTokens": 3019532193,
+      "netSavedTokens": 3012687262,
+      "netSavedUsd": 599.13
+    },
+    {
+      "day": "2026-11-21",
+      "resets": 18,
+      "contextReadWithoutResetTokens": 454591039,
+      "savedTokens": 476572170,
+      "netSavedTokens": 471619065,
+      "netSavedUsd": 92.38
+    },
+    {
+      "day": "2026-11-22",
+      "resets": 37,
+      "contextReadWithoutResetTokens": 743288106,
+      "savedTokens": 754346543,
+      "netSavedTokens": 743896021,
+      "netSavedUsd": 145.89
+    },
+    {
+      "day": "2026-11-23",
+      "resets": 42,
+      "contextReadWithoutResetTokens": 879474011,
+      "savedTokens": 844677716,
+      "netSavedTokens": 832994879,
+      "netSavedUsd": 161.83
+    },
+    {
+      "day": "2026-11-24",
+      "resets": 64,
+      "contextReadWithoutResetTokens": 2417531164,
+      "savedTokens": 2200539424,
+      "netSavedTokens": 2184043483,
+      "netSavedUsd": 427.63
+    },
+    {
+      "day": "2026-11-25",
+      "resets": 31,
+      "contextReadWithoutResetTokens": 1519166060,
+      "savedTokens": 1684698817,
+      "netSavedTokens": 1679188333,
+      "netSavedUsd": 333.33
+    },
+    {
+      "day": "2026-11-26",
+      "resets": 25,
+      "contextReadWithoutResetTokens": 1281414309,
+      "savedTokens": 1424948282,
+      "netSavedTokens": 1420812975,
+      "netSavedUsd": 284.16
+    },
+    {
+      "day": "2026-11-27",
+      "resets": 37,
+      "contextReadWithoutResetTokens": 1102593866,
+      "savedTokens": 1110319681,
+      "netSavedTokens": 1101729544,
+      "netSavedUsd": 217.26
+    },
+    {
+      "day": "2026-11-28",
+      "resets": 48,
+      "contextReadWithoutResetTokens": 1345778073,
+      "savedTokens": 1306633372,
+      "netSavedTokens": 1294981346,
+      "netSavedUsd": 254.61
+    },
+    {
+      "day": "2026-11-29",
+      "resets": 48,
+      "contextReadWithoutResetTokens": 1156832569,
+      "savedTokens": 1211971852,
+      "netSavedTokens": 1199828018,
+      "netSavedUsd": 237.15
+    },
+    {
+      "day": "2026-11-30",
+      "resets": 24,
+      "contextReadWithoutResetTokens": 1826041239,
+      "savedTokens": 872361265,
+      "netSavedTokens": 865213958,
+      "netSavedUsd": 170.82
+    },
+    {
+      "day": "2026-12-01",
+      "resets": 28,
+      "contextReadWithoutResetTokens": 801601926,
+      "savedTokens": 1010781761,
+      "netSavedTokens": 1000902155,
+      "netSavedUsd": 196.2
+    },
+    {
+      "day": "2026-12-02",
+      "resets": 10,
+      "contextReadWithoutResetTokens": 249007402,
+      "savedTokens": 419405219,
+      "netSavedTokens": 416218194,
+      "netSavedUsd": 82.81
+    }
+  ]
+}

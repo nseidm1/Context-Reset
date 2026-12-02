@@ -1,0 +1,42 @@
+{
+  "name": "context-reset",
+  "version": "1.0.0",
+  "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote, so long sessions stop re-reading a huge history every turn.",
+  "author": { "name": "Family Office" },
+  "homepage": "https://github.com/nseidm1/Context-Reset#readme",
+  "repository": "https://github.com/nseidm1/Context-Reset",
+  "license": "Apache-2.0",
+  "keywords": ["context", "clear", "handoff", "tokens", "cost", "long-running", "agents"],
+  "userConfig": {
+    "handoffFile": {
+      "type": "string",
+      "title": "Handoff file",
+      "description": "Where the session writes its handoff before a reset, relative to the session folder.",
+      "default": ".claude/HANDOFF.md"
+    },
+    "offFile": {
+      "type": "string",
+      "title": "Off switch file",
+      "description": "While this file exists (relative to the session folder), every reset is refused.",
+      "default": ".claude/context-reset.off"
+    },
+    "maxPerHour": {
+      "type": "number",
+      "title": "Resets per hour before the spacing applies",
+      "description": "After this many resets in an hour, the next waits until the newest is old enough.",
+      "default": 3
+    },
+    "minSpacingMinutes": {
+      "type": "number",
+      "title": "Spacing, in minutes",
+      "description": "Past the hourly count, how old the newest reset must be before another is allowed.",
+      "default": 20
+    },
+    "resumeNote": {
+      "type": "string",
+      "title": "Extra resume instruction",
+      "description": "A line added to every resume prompt, such as a command your project runs at the top of a session.",
+      "default": ""
+    }
+  }
+}

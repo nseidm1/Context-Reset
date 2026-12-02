@@ -1,0 +1,6 @@
+{
+  "name": "context-reset",
+  "owner": { "name": "Family Office" },
+  "description": "context-reset: a Claude Code session clears its own context at a safe break and resumes from its own handoff.",
+  "plugins": [{ "name": "context-reset", "source": "./" }]
+}

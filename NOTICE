@@ -1,0 +1,6 @@
+Context Reset
+A Family Office product
+Copyright 2026 Family Office
+
+Context Reset is a Claude Code plugin. It ships no model and calls none: it asks the Claude Code session it runs in to clear
+its conversation, and then to read back the handoff that session wrote.

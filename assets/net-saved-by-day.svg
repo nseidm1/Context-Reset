@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="320" viewBox="0 0 860 320" role="img" aria-label="Net tokens saved per day by context resets, 2026-10-27 to 2026-12-02">
+<title>Net tokens saved per day by context resets, 2026-10-27 to 2026-12-02</title>
+<text x="64" y="22" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#8b949e">Net tokens saved per day, and the running total</text>
+<line x1="64" x2="790" y1="274" y2="274" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="56" y="278" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="end">0.0B</text>
+<line x1="64" x2="790" y1="216.5" y2="216.5" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="56" y="220.5" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="end">1.5B</text>
+<line x1="64" x2="790" y1="159" y2="159" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="56" y="163" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="end">3.0B</text>
+<line x1="64" x2="790" y1="101.5" y2="101.5" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="56" y="105.5" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="end">4.5B</text>
+<line x1="64" x2="790" y1="44" y2="44" stroke="#8b949e" stroke-opacity="0.25"/>
+<text x="56" y="48" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="end">6.0B</text>
+<rect x="66.9" y="257.4" width="13.7" height="16.6" rx="2" fill="#2f81f7"><title>2026-10-27: 0.4B tokens, 19 resets</title></rect>
+<text x="73.8" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">10-27</text>
+<rect x="86.6" y="227.2" width="13.7" height="46.8" rx="2" fill="#2f81f7"><title>2026-10-28: 1.2B tokens, 49 resets</title></rect>
+<rect x="106.2" y="220.0" width="13.7" height="54.0" rx="2" fill="#2f81f7"><title>2026-10-29: 1.4B tokens, 54 resets</title></rect>
+<rect x="125.8" y="217.5" width="13.7" height="56.5" rx="2" fill="#2f81f7"><title>2026-10-30: 1.5B tokens, 65 resets</title></rect>
+<rect x="145.4" y="222.1" width="13.7" height="51.9" rx="2" fill="#2f81f7"><title>2026-10-31: 1.4B tokens, 64 resets</title></rect>
+<rect x="165.1" y="209.5" width="13.7" height="64.5" rx="2" fill="#2f81f7"><title>2026-11-01: 1.7B tokens, 76 resets</title></rect>
+<rect x="184.7" y="226.8" width="13.7" height="47.2" rx="2" fill="#2f81f7"><title>2026-11-02: 1.2B tokens, 80 resets</title></rect>
+<text x="191.5" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">11-02</text>
+<rect x="204.3" y="215.6" width="13.7" height="58.4" rx="2" fill="#2f81f7"><title>2026-11-03: 1.5B tokens, 79 resets</title></rect>
+<rect x="223.9" y="209.0" width="13.7" height="65.0" rx="2" fill="#2f81f7"><title>2026-11-04: 1.7B tokens, 69 resets</title></rect>
+<rect x="243.5" y="193.1" width="13.7" height="80.9" rx="2" fill="#2f81f7"><title>2026-11-05: 2.1B tokens, 104 resets</title></rect>
+<rect x="263.2" y="114.2" width="13.7" height="159.8" rx="2" fill="#2f81f7"><title>2026-11-06: 4.2B tokens, 110 resets</title></rect>
+<rect x="282.8" y="68.5" width="13.7" height="205.5" rx="2" fill="#2f81f7"><title>2026-11-07: 5.4B tokens, 125 resets</title></rect>
+<rect x="302.4" y="155.1" width="13.7" height="118.9" rx="2" fill="#2f81f7"><title>2026-11-08: 3.1B tokens, 111 resets</title></rect>
+<text x="309.3" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">11-08</text>
+<rect x="322.0" y="201.5" width="13.7" height="72.5" rx="2" fill="#2f81f7"><title>2026-11-09: 1.9B tokens, 69 resets</title></rect>
+<rect x="341.6" y="177.9" width="13.7" height="96.1" rx="2" fill="#2f81f7"><title>2026-11-10: 2.5B tokens, 119 resets</title></rect>
+<rect x="361.3" y="176.9" width="13.7" height="97.1" rx="2" fill="#2f81f7"><title>2026-11-11: 2.5B tokens, 95 resets</title></rect>
+<rect x="380.9" y="181.0" width="13.7" height="93.0" rx="2" fill="#2f81f7"><title>2026-11-12: 2.4B tokens, 73 resets</title></rect>
+<rect x="400.5" y="199.6" width="13.7" height="74.4" rx="2" fill="#2f81f7"><title>2026-11-13: 1.9B tokens, 48 resets</title></rect>
+<rect x="420.1" y="232.9" width="13.7" height="41.1" rx="2" fill="#2f81f7"><title>2026-11-14: 1.1B tokens, 62 resets</title></rect>
+<text x="427.0" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">11-14</text>
+<rect x="439.8" y="243.4" width="13.7" height="30.6" rx="2" fill="#2f81f7"><title>2026-11-15: 0.8B tokens, 59 resets</title></rect>
+<rect x="459.4" y="242.9" width="13.7" height="31.1" rx="2" fill="#2f81f7"><title>2026-11-16: 0.8B tokens, 38 resets</title></rect>
+<rect x="479.0" y="234.8" width="13.7" height="39.2" rx="2" fill="#2f81f7"><title>2026-11-17: 1.0B tokens, 58 resets</title></rect>
+<rect x="498.6" y="239.9" width="13.7" height="34.1" rx="2" fill="#2f81f7"><title>2026-11-18: 0.9B tokens, 34 resets</title></rect>
+<rect x="518.2" y="174.7" width="13.7" height="99.3" rx="2" fill="#2f81f7"><title>2026-11-19: 2.6B tokens, 24 resets</title></rect>
+<rect x="537.9" y="158.5" width="13.7" height="115.5" rx="2" fill="#2f81f7"><title>2026-11-20: 3.0B tokens, 20 resets</title></rect>
+<text x="544.7" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">11-20</text>
+<rect x="557.5" y="255.9" width="13.7" height="18.1" rx="2" fill="#2f81f7"><title>2026-11-21: 0.5B tokens, 18 resets</title></rect>
+<rect x="577.1" y="245.5" width="13.7" height="28.5" rx="2" fill="#2f81f7"><title>2026-11-22: 0.7B tokens, 37 resets</title></rect>
+<rect x="596.7" y="242.1" width="13.7" height="31.9" rx="2" fill="#2f81f7"><title>2026-11-23: 0.8B tokens, 42 resets</title></rect>
+<rect x="616.3" y="190.3" width="13.7" height="83.7" rx="2" fill="#2f81f7"><title>2026-11-24: 2.2B tokens, 64 resets</title></rect>
+<rect x="636.0" y="209.6" width="13.7" height="64.4" rx="2" fill="#2f81f7"><title>2026-11-25: 1.7B tokens, 31 resets</title></rect>
+<rect x="655.6" y="219.5" width="13.7" height="54.5" rx="2" fill="#2f81f7"><title>2026-11-26: 1.4B tokens, 25 resets</title></rect>
+<text x="662.5" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">11-26</text>
+<rect x="675.2" y="231.8" width="13.7" height="42.2" rx="2" fill="#2f81f7"><title>2026-11-27: 1.1B tokens, 37 resets</title></rect>
+<rect x="694.8" y="224.4" width="13.7" height="49.6" rx="2" fill="#2f81f7"><title>2026-11-28: 1.3B tokens, 48 resets</title></rect>
+<rect x="714.5" y="228.0" width="13.7" height="46.0" rx="2" fill="#2f81f7"><title>2026-11-29: 1.2B tokens, 48 resets</title></rect>
+<rect x="734.1" y="240.8" width="13.7" height="33.2" rx="2" fill="#2f81f7"><title>2026-11-30: 0.9B tokens, 24 resets</title></rect>
+<rect x="753.7" y="235.6" width="13.7" height="38.4" rx="2" fill="#2f81f7"><title>2026-12-01: 1.0B tokens, 28 resets</title></rect>
+<rect x="773.3" y="258.0" width="13.7" height="16.0" rx="2" fill="#2f81f7"><title>2026-12-02: 0.4B tokens, 10 resets</title></rect>
+<text x="780.2" y="292" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e" text-anchor="middle">12-02</text>
+<polyline points="73.8,272.4 93.4,267.8 113.1,262.5 132.7,257.0 152.3,252.0 171.9,245.7 191.5,241.1 211.2,235.4 230.8,229.0 250.4,221.1 270.0,205.5 289.6,185.5 309.3,173.9 328.9,166.8 348.5,157.4 368.1,147.9 387.8,138.8 407.4,131.6 427.0,127.6 446.6,124.6 466.2,121.5 485.9,117.7 505.5,114.4 525.1,104.7 544.7,93.4 564.4,91.7 584.0,88.9 603.6,85.8 623.2,77.6 642.8,71.3 662.5,66.0 682.1,61.9 701.7,57.0 721.3,52.5 740.9,49.3 760.6,45.6 780.2,44.0" fill="none" stroke="#d29922" stroke-width="2.5"/>
+<text x="796" y="48" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#d29922">61B</text>
+<text x="796" y="62" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#d29922">in total</text>
+<rect x="64" y="304" width="10" height="10" rx="2" fill="#2f81f7"/>
+<text x="80" y="313" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">net tokens saved that day (left axis)</text>
+<line x1="314" x2="330" y1="309" y2="309" stroke="#d29922" stroke-width="2.5"/>
+<text x="336" y="313" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">running total, as a share of 61B</text>
+</svg>

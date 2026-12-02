@@ -1,0 +1,6 @@
+node_modules/
+.claude-plugin/types/
+# Documents keep the line breaks they were written with
+*.md
+# Written whole by tools/charts.mjs from data/savings.json
+assets/

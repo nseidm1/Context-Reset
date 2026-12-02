@@ -1,0 +1,49 @@
+name: test
+
+# Runs on a pull request, on a push to main, or by hand from the Actions tab. The checks need no Claude Code and no account:
+# the decisions the plugin makes are plain functions (src/core.mjs), tested with Node alone.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# It reads the repository and nothing more
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run in hand
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The version is the one package.json pins, so a newer Prettier never fails a pull request by itself.
+      - run: npx --yes prettier@3.10.1 --check .
+
+  core:
+    name: core (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # No install step: the plugin and its checks have no dependencies.
+      - run: npm test
+      # The charts are drawn from the published data, and drawing them again changes nothing.
+      - run: node tools/charts.mjs && git diff --exit-code assets/
