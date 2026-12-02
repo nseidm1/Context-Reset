@@ -50,7 +50,9 @@ claude plugin install context-reset --marketplace nseidm1/Context-Reset
 In the desktop app: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `nseidm1/Context-Reset`,
 then **Add plugin**.
 
-The plugin needs nothing else: no account, no key, no server, no dependency.
+The plugin needs nothing else: no account, no key, no server, no dependency. The install ends by saying that some options
+are not set yet. That is expected: every option has a default (see [Settings](#settings)), and the plugin works with none of
+them set.
 
 ## How a reset goes
 
@@ -164,11 +166,24 @@ model's cache-read rate, which is the cheapest rate a re-read is ever billed at.
 
 ## Settings
 
-Set in `/config`, under the plugin, or in `settings.json` under `pluginConfigs["context-reset"].options`.
+Every option has a default, so set only the ones you want to change. The plugin's id is `context-reset@context-reset`.
+
+- **In a Claude Code session in a terminal:** `/plugin configure context-reset@context-reset`.
+- **While installing, from a shell:** add `--config <option>=<value>` once for each option, for example
+  `claude plugin install context-reset --marketplace nseidm1/Context-Reset --config advise=false`.
+- **After installing, from a shell** (this is also the way when you use the desktop app): pipe a JSON object of single-line
+  strings to `claude plugin configure context-reset@context-reset --values-stdin`. Options you leave out keep their values.
+  `claude plugin configure context-reset@context-reset` with no input lists the options and which of them are set.
+
+A session reads the settings when it starts, so a change applies to sessions started after it.
+
+Paths are relative to the session's folder: the folder it was opened in, or where `/cd` took it. A `cd` in the session's
+shell does not move it. A session opened in a subfolder of your project looks for its files under that subfolder, so open
+every session that shares a handoff in the same folder.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `handoffFile` | `.claude/HANDOFF.md` | Where the session writes its handoff, relative to its folder |
+| `handoffFile` | `.claude/HANDOFF.md` | Where the session writes its handoff, relative to the folder the session was opened in |
 | `offFile` | `.claude/context-reset.off` | While this file exists, every reset is refused |
 | `maxPerHour` | `3` | Resets in an hour before the spacing below applies |
 | `minSpacingMinutes` | `20` | Past that count, how old the newest reset must be before another is allowed |
@@ -181,15 +196,9 @@ Set in `/config`, under the plugin, or in `settings.json` under `pluginConfigs["
 When sessions in different roles work in the same folder, each keeps its own handoff and starts its own way. List the
 extra ones in `handoffs`, as `path => resume line`, separated by `;`:
 
-```json
-"pluginConfigs": {
-  "context-reset": {
-    "options": {
-      "handoffs": "review/HANDOFF.md => Run the review checklist first; ops/HANDOFF.md => Read ops/RUNBOOK.md first",
-      "advise": false
-    }
-  }
-}
+```bash
+echo '{"handoffs": "review/HANDOFF.md => Run the review checklist first; ops/HANDOFF.md => Read ops/RUNBOOK.md first", "advise": "false"}' \
+  | claude plugin configure context-reset@context-reset --values-stdin
 ```
 
 A session resets from whichever of them it wrote this turn, and its resume adds that file's line instead of `resumeNote`

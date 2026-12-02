@@ -40,8 +40,22 @@ const cyclesKey = (handoffPath: string) => 'cycles:' + handoffPath;
 const pendingKey = (sessionId: string) => 'pending:' + sessionId;
 // The measured turns of a session, and the context sessions reopened at after a reset in a folder.
 const turnsKey = (sessionId: string) => 'turns:' + sessionId;
-const reopensKey = (cwd: string) => 'reopens:' + cwd;
-const awaitingKey = (cwd: string) => 'awaiting-reopen:' + cwd;
+const reopensKey = (folder: string) => 'reopens:' + folder;
+const awaitingKey = (folder: string) => 'awaiting-reopen:' + folder;
+
+// The session's folder, which every path and per-folder key is read against: its project root, where it started or where
+// /cd or a worktree move took it. A `cd` in the session's shell does not move it, so the handoff, the off switch and the loop
+// guard stay where they were while the session works in a subfolder ($.session.cwd() follows the shell, and in a subagent's
+// hook it is the subagent's own directory). A build without $.session.root() falls back to $.session.cwd().
+async function folderOf($: any): Promise<string> {
+  try {
+    const root = await $.session.root();
+    if (root) return String(root);
+  } catch {
+    // No root on this build: the directory the session runs in.
+  }
+  return String(await $.session.cwd());
+}
 
 // The tokens the last request was answered over; 0 when the engine has no reading.
 async function contextNow($: any): Promise<number> {
@@ -56,11 +70,11 @@ async function measureTurn($: any, sessionId: string, calls: number): Promise<vo
   if (!ctx) return;
   const history = (await $.store.get(turnsKey(sessionId))) ?? [];
   await $.store.set(turnsKey(sessionId), recordTurn(history, { calls, ctx }));
-  const cwd = await $.session.cwd();
-  const awaiting: any = await $.store.get(awaitingKey(cwd));
+  const folder = await folderOf($);
+  const awaiting: any = await $.store.get(awaitingKey(folder));
   if (awaiting && awaiting.from !== sessionId && Date.now() - awaiting.at < STALE_MS) {
-    await $.store.delete(awaitingKey(cwd));
-    await $.store.set(reopensKey(cwd), recordReopen((await $.store.get(reopensKey(cwd))) ?? [], ctx));
+    await $.store.delete(awaitingKey(folder));
+    await $.store.set(reopensKey(folder), recordReopen((await $.store.get(reopensKey(folder))) ?? [], ctx));
   }
 }
 
@@ -71,8 +85,10 @@ export const register: Register = (on, options) => {
   const advisedTurn = new Set<string>();
 
   on('session.start', async ($, e: any, next) => {
-    const cwd = String(e?.cwd || (await $.session.cwd().catch(() => '')) || '');
-    const where = cwd ? handoffListOf(handoffsIn(cwd, settings)) : settings.handoffFile + ' in the session folder';
+    const folder = (await folderOf($).catch(() => '')) || String(e?.cwd || '');
+    const where = folder
+      ? handoffListOf(handoffsIn(folder, settings))
+      : settings.handoffFile + ' in the session folder';
     await $.tool.register({
       name: TOOL,
       isDeferred: false,
@@ -131,9 +147,9 @@ export const register: Register = (on, options) => {
     try {
       const sessionId = String(await $.session.id());
       if (advisedTurn.has(sessionId)) return result;
-      const cwd = await $.session.cwd();
+      const folder = await folderOf($);
       const now = Date.now();
-      const handoffs = handoffsIn(cwd, settings);
+      const handoffs = handoffsIn(folder, settings);
       // Held only when every handoff here is held: the session may be the one whose guard is clear.
       let capped = true;
       for (const h of handoffs) {
@@ -142,10 +158,10 @@ export const register: Register = (on, options) => {
       const verdict = adviceOf({
         ctxTokens: await contextNow($),
         history: (await $.store.get(turnsKey(sessionId))) ?? [],
-        reopens: (await $.store.get(reopensKey(cwd))) ?? [],
+        reopens: (await $.store.get(reopensKey(folder))) ?? [],
         handoffs,
         settings,
-        isOff: await $.fs.exists(resolveIn(cwd, settings.offFile)),
+        isOff: await $.fs.exists(resolveIn(folder, settings.offFile)),
         pending: isDue(await $.store.get(pendingKey(sessionId)), now),
         capped,
       });
@@ -160,8 +176,8 @@ export const register: Register = (on, options) => {
 
   on('tool.call', { tool: 'mcp__context-reset__reset' }, async ($, e: any) => {
     const sessionId = String(await $.session.id());
-    const cwd = await $.session.cwd();
-    const handoffs = handoffsIn(cwd, settings);
+    const folder = await folderOf($);
+    const handoffs = handoffsIn(folder, settings);
     const picked = handoffOf(e, handoffs);
     const now = Date.now();
     const stat = picked ? await $.fs.stat(picked.path).catch(() => null) : null;
@@ -174,10 +190,11 @@ export const register: Register = (on, options) => {
       cycles,
       now,
       settings,
-      isOff: await $.fs.exists(resolveIn(cwd, settings.offFile)),
+      isOff: await $.fs.exists(resolveIn(folder, settings.offFile)),
     });
     if ('deny' in verdict) return { deny: verdict.deny };
-    await $.store.set(pendingKey(sessionId), { ...verdict.pending, cwd });
+    // Stored as `cwd`, the name a reset queued by an earlier version used.
+    await $.store.set(pendingKey(sessionId), { ...verdict.pending, cwd: folder });
     return {
       result:
         'Reset queued: the conversation is cleared when this turn ends, then a prompt brings back ' +

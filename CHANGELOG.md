@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 (2026-12-02)
+
+- Paths stay in the session's folder after a `cd`. The handoff, the off switch and the loop guard were read against the
+  directory the session's shell was in at that moment, so after a `cd` the tool asked for a handoff somewhere other than the
+  file its description named, missed an off switch in the session's folder, and counted resets from zero. They are now read
+  against the session's project root (where it started, or where `/cd` took it), with the shell's directory only on a build
+  that has no root.
+- README: the install's "options not set yet" message is expected; the ways to set options (`/plugin configure`, `--config`
+  at install, `claude plugin configure --values-stdin`), replacing a pointer to `/config`; what paths are relative to.
+
 ## 1.2.0 (2026-12-02)
 
 - Several roles in one folder. New setting **More handoff files** (`handoffs`): extra handoff files, each with its own resume

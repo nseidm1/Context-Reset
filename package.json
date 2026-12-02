@@ -1,6 +1,6 @@
 {
   "name": "context-reset",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "license": "Apache-2.0",
   "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote.",

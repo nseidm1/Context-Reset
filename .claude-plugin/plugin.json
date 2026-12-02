@@ -1,6 +1,6 @@
 {
   "name": "context-reset",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote, so long sessions stop re-reading a huge history every turn.",
   "author": { "name": "Family Office" },
   "homepage": "https://github.com/nseidm1/Context-Reset#readme",
