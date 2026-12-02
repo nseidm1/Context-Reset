@@ -1,6 +1,6 @@
 {
   "name": "context-reset",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote, so long sessions stop re-reading a huge history every turn.",
   "author": { "name": "Family Office" },
   "homepage": "https://github.com/nseidm1/Context-Reset#readme",
@@ -31,6 +31,12 @@
       "title": "Spacing, in minutes",
       "description": "Past the hourly count, how old the newest reset must be before another is allowed.",
       "default": 20
+    },
+    "advise": {
+      "type": "boolean",
+      "title": "Say when a reset pays",
+      "description": "At the end of a turn, tell the session when a reset would save more re-reading than reopening costs. The session still picks the safe break.",
+      "default": true
     },
     "resumeNote": {
       "type": "string",

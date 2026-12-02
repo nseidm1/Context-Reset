@@ -126,3 +126,111 @@ test('the resume prompt names the handoff, each job, the next step, and Remote C
   assert.ok(text.trimEnd().endsWith('Then continue: Run the failing test again'));
   assert.doesNotMatch(resumeTextOf(decide(good()).pending, settings), /Remote Control/);
 });
+
+// ---------- When a reset pays ----------
+
+import {
+  HANDOFF_TOKENS,
+  KEEP_TURNS,
+  MIN_TURNS,
+  WRITE_X,
+  adviceOf,
+  measuresOf,
+  planOf,
+  recordReopen,
+  recordTurn,
+} from '../src/core.mjs';
+
+test('advice is on by default and can be switched off in the settings', () => {
+  assert.equal(settingsOf({}).advise, true);
+  assert.equal(settingsOf({ advise: false }).advise, false);
+  assert.equal(settingsOf({ advise: 'false' }).advise, false);
+});
+
+test('a large context pays: the re-reading saved over the calls ahead outweighs reopening', () => {
+  const p = planOf({ ctxTokens: 300_000, after: 40_000, callsAhead: 20, growth: 2_000 });
+  assert.equal(p.E, 260_000);
+  assert.equal(p.saved, 5_200_000);
+  assert.equal(p.cost, 40_000 * WRITE_X);
+  assert.equal(p.go, true);
+});
+
+test('a small context does not pay: reopening costs more than it saves', () => {
+  const p = planOf({ ctxTokens: 60_000, after: 40_000, callsAhead: 5, growth: 2_000 });
+  assert.equal(p.go, false);
+  assert.match(p.why.join(' '), /not worth it yet/);
+});
+
+test('when the next break is cheaper per call, it waits even though a reset would pay', () => {
+  const now = planOf({ ctxTokens: 85_000, after: 40_000, callsAhead: 20, growth: 10_000 });
+  assert.equal(now.saved > now.cost, true);
+  assert.equal(now.go, true);
+  const wait = planOf({ ctxTokens: 85_000, after: 40_000, callsAhead: 20, growth: 50_000 });
+  assert.equal(wait.saved > wait.cost, true);
+  assert.equal(wait.waitBeats, true);
+  assert.equal(wait.go, false);
+});
+
+test('the measures: calls per turn, growth per call (a drop is skipped), and the context a reset reopens at', () => {
+  const history = [
+    { calls: 10, ctx: 50_000 },
+    { calls: 10, ctx: 70_000 },
+    { calls: 20, ctx: 110_000 },
+    { calls: 5, ctx: 30_000 },
+  ];
+  const m = measuresOf(history, []);
+  assert.equal(m.turns, 4);
+  assert.equal(m.callsAhead, 10);
+  assert.equal(m.growth, 2_000);
+  assert.equal(m.after, 30_000 + HANDOFF_TOKENS);
+  assert.equal(m.afterMeasured, false);
+  const measured = measuresOf(history, [45_000, 55_000]);
+  assert.equal(measured.after, 50_000);
+  assert.equal(measured.afterMeasured, true);
+});
+
+test('a turn with no context reading is dropped, and history keeps the newest turns', () => {
+  assert.deepEqual(recordTurn([], { calls: 3, ctx: 0 }), []);
+  let h = [];
+  for (let i = 1; i <= KEEP_TURNS + 5; i++) h = recordTurn(h, { calls: 1, ctx: i * 1000 });
+  assert.equal(h.length, KEEP_TURNS);
+  assert.equal(h[0].ctx, 6000);
+  assert.deepEqual(recordReopen([1, 2, 3, 4, 5], 6), [2, 3, 4, 5, 6]);
+});
+
+const turns = (n, ctx = 40_000, step = 20_000, calls = 15) =>
+  Array.from({ length: n }, (_, i) => ({ calls, ctx: ctx + i * step }));
+const advice = (over = {}) => ({
+  ctxTokens: 320_000,
+  history: turns(6),
+  reopens: [],
+  handoffPath: HANDOFF,
+  settings,
+  isOff: false,
+  pending: false,
+  capped: false,
+  ...over,
+});
+
+test('when a reset pays, the advice gives the numbers, the handoff path, and leaves the safe break to the session', () => {
+  const v = adviceOf(advice());
+  assert.ok(v.advice);
+  assert.match(v.advice, /^CONTEXT RESET: a reset pays now/);
+  assert.ok(v.advice.includes(HANDOFF));
+  assert.match(v.advice, /safe break/);
+  assert.match(v.advice, /If it is not, end your turn/);
+});
+
+test('no advice without enough measured turns, or while switched off, queued or held by the loop guard', () => {
+  assert.match(adviceOf(advice({ history: turns(MIN_TURNS - 1) })).why, /turns measured/);
+  assert.match(adviceOf(advice({ settings: settingsOf({ advise: false }) })).why, /switched off/);
+  assert.match(adviceOf(advice({ isOff: true })).why, /off switch/);
+  assert.match(adviceOf(advice({ pending: true })).why, /already queued/);
+  assert.match(adviceOf(advice({ capped: true })).why, /loop guard/);
+});
+
+test('no advice while the context is still small', () => {
+  const v = adviceOf(advice({ ctxTokens: 50_000 }));
+  assert.equal(v.advice, undefined);
+  assert.match(v.why, /not worth it yet/);
+});

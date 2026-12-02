@@ -14,7 +14,20 @@ export const DEFAULTS = Object.freeze({
   maxPerHour: 3,
   minSpacingMinutes: 20,
   resumeNote: '',
+  advise: true,
 });
+
+// The break-even. A reset costs one cache write of the context the session reopens at (the base prompt, the resume, the
+// handoff), priced at WRITE_X cache reads: a cache write is 1.25x the base input price and a cache read 0.1x. Every later
+// call then reads `after` tokens instead of the whole conversation.
+export const WRITE_X = 12.5;
+// Until a reset in this folder has been measured, the reopened context is the session's smallest measured context plus this
+// much for the handoff and the resume prompt.
+export const HANDOFF_TOKENS = 3000;
+// Advice needs this many measured turns behind it: the calls per turn and the growth per call are medians over them.
+export const MIN_TURNS = 3;
+export const KEEP_TURNS = 20;
+export const KEEP_REOPENS = 5;
 
 // The settings the person chose (plugin userConfig), each checked and filled from DEFAULTS.
 export function settingsOf(options = {}) {
@@ -26,6 +39,7 @@ export function settingsOf(options = {}) {
     maxPerHour: count(options.maxPerHour, DEFAULTS.maxPerHour, 1),
     minSpacingMinutes: count(options.minSpacingMinutes, DEFAULTS.minSpacingMinutes, 0),
     resumeNote: typeof options.resumeNote === 'string' ? options.resumeNote.trim() : DEFAULTS.resumeNote,
+    advise: options.advise === false || options.advise === 'false' ? false : DEFAULTS.advise,
   };
 }
 
@@ -130,4 +144,94 @@ export function resumeTextOf(pending, settings) {
   if (settings.resumeNote) lines.push(settings.resumeNote);
   lines.push(`Then continue: ${pending.next}`);
   return lines.join('\n');
+}
+
+// ---------- When a reset pays ----------
+//
+// The session decides whether it is at a safe break; the plugin decides whether a reset there would pay. A reset pays when
+// the tokens it stops re-reading over the calls ahead exceed what it costs to rewrite the reopened context once. It waits
+// when resetting at the next break would cost less per call. Nothing here is a fixed context level: every input is measured
+// in this session (calls per turn, growth per call) or in this folder (the context a reset reopens at).
+
+const median = (xs) => {
+  const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const k = (n) => Math.round((n || 0) / 1000) + 'k';
+const big = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : k(n));
+
+// A measured turn added to a session's history, keeping the newest KEEP_TURNS. A turn with no context reading is dropped.
+export function recordTurn(history, { calls, ctx }) {
+  const turns = Array.isArray(history) ? history : [];
+  if (!(Number.isFinite(ctx) && ctx > 0)) return turns;
+  return [...turns, { calls: Math.max(1, Math.floor(Number(calls) || 1)), ctx }].slice(-KEEP_TURNS);
+}
+
+// A measured reopening added to a folder's list, keeping the newest KEEP_REOPENS.
+export function recordReopen(reopens, ctx) {
+  const list = Array.isArray(reopens) ? reopens : [];
+  return Number.isFinite(ctx) && ctx > 0 ? [...list, ctx].slice(-KEEP_REOPENS) : list;
+}
+
+// What the history says: the calls a turn takes (the horizon to the next break), the context added per call, and the context
+// a reset reopens at. A drop in context (a compaction, a /clear) is not growth and is skipped.
+export function measuresOf(history, reopens) {
+  const turns = Array.isArray(history) ? history : [];
+  const growths = [];
+  for (let i = 1; i < turns.length; i++) {
+    const added = turns[i].ctx - turns[i - 1].ctx;
+    if (added >= 0) growths.push(added / turns[i].calls);
+  }
+  const floor = turns.length ? Math.min(...turns.map((t) => t.ctx)) : null;
+  const measured = median(Array.isArray(reopens) ? reopens : []);
+  return {
+    turns: turns.length,
+    callsAhead: median(turns.map((t) => t.calls)),
+    growth: median(growths),
+    after: measured ?? (floor == null ? null : floor + HANDOFF_TOKENS),
+    afterMeasured: measured != null,
+  };
+}
+
+// The projection. E is the context a reset stops re-reading; saved is E over the calls ahead; cost is the reopened context
+// written once. With growth g per call, a cycle that resets at E dead tokens costs E/2 + cost*g/E per call, so resetting now
+// beats resetting at the next break iff E*(E + g*H) >= 2*cost*g.
+export function planOf({ ctxTokens, after, callsAhead, growth }) {
+  const E = Math.max(0, (ctxTokens || 0) - (after || 0));
+  const H = callsAhead || 0;
+  const cost = (after || 0) * WRITE_X;
+  const saved = E * H;
+  const g = Number.isFinite(growth) && growth > 0 ? growth : null;
+  const waitBeats = g != null && E > 0 && E * (E + g * H) < 2 * cost * g;
+  const why = [];
+  if (saved <= cost) why.push(`not worth it yet: ${big(saved)} saved over ${H} calls vs ${big(cost)} to reopen`);
+  if (waitBeats)
+    why.push(`the next break is cheaper: ${k(E)} of old context grows about ${Math.round(g)} tokens a call`);
+  return { E, saved, cost, net: saved - cost, waitBeats, go: why.length === 0, why };
+}
+
+// Whether to tell the session, at the end of a turn, that a reset would pay now. Returns { advice } or { why }.
+export function adviceOf({ ctxTokens, history, reopens, handoffPath, settings, isOff, pending, capped }) {
+  if (!settings.advise) return { why: 'advice is switched off in the settings' };
+  if (isOff) return { why: 'the off switch is on' };
+  if (pending) return { why: 'a reset is already queued' };
+  if (capped) return { why: 'the loop guard holds' };
+  const m = measuresOf(history, reopens);
+  if (m.turns < MIN_TURNS || m.after == null || !m.callsAhead) {
+    return { why: `${m.turns} of ${MIN_TURNS} turns measured` };
+  }
+  const plan = planOf({ ctxTokens, after: m.after, callsAhead: m.callsAhead, growth: m.growth });
+  if (!plan.go) return { why: plan.why.join('; '), plan };
+  return {
+    plan,
+    advice:
+      `CONTEXT RESET: a reset pays now. This context is ${k(ctxTokens)} tokens and a fresh one opens at about ` +
+      `${k(m.after)}${m.afterMeasured ? ' (measured at earlier resets here)' : ''}; over the ${m.callsAhead} calls a turn ` +
+      `takes in this session it saves ${big(plan.saved)} tokens of re-reading against ${big(plan.cost)} to reopen. ` +
+      `If this is a safe break (nothing you need is only in your head, no change is half-made), write the handoff to ` +
+      `${handoffPath} now, call the reset tool, and end your turn. If it is not, end your turn as you were going to: ` +
+      `this comes back at a later turn end while a reset still pays.`,
+  };
 }

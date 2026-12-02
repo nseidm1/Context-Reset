@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (2026-12-02)
+
+- The session is told when a reset pays. At the end of a turn the plugin weighs the re-reading a reset saves over the calls
+  ahead against the cost of reopening, all measured in the session and the folder. It also waits when a later break would be
+  cheaper per call. When a reset pays, it says so once that turn, with the numbers; the session still picks the safe break.
+  No `CLAUDE.md` line is needed any more.
+- New setting: **Say when a reset pays** (`advise`, on by default).
+
 ## 1.0.0 (2026-12-02)
 
 The first public release.

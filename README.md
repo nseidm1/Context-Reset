@@ -98,8 +98,24 @@ What changed: refresh.ts retries once on 401; two tests added in tests/auth/refr
 Not yet known: whether the 401 path also hits the websocket reconnect.
 ```
 
-To give the session the habit, put a line in your project's `CLAUDE.md`, for instance: *"When the context is large and you
-are at a safe break, write the handoff and call the reset tool."*
+### When a reset pays, the session is told
+
+You do not need to teach the session when to reset. At the end of each turn the plugin weighs what a reset would save against
+what it would cost, and when it pays, it tells the session once that turn, with the numbers. The session still decides
+whether it is at a safe break: if it is, it writes the handoff and resets; if not, it ends the turn, and the advice comes
+back at a later turn end while a reset still pays.
+
+The weighing uses only what it measures, never a fixed context size:
+
+- **Saved:** the context a reset would drop (the current context minus what a fresh one opens at), re-read on every call
+  until the next break. The calls until the next break are this session's median calls per turn.
+- **Cost:** the context a fresh session opens at, written to the prompt cache once, at 12.5 times the price of reading it.
+  Until a reset in this folder has been measured, it is the session's smallest context plus room for the handoff.
+- **Wait, if the next break is cheaper.** When the context grows by *g* tokens a call, resetting at *E* tokens of old context
+  costs *E*/2 + cost·*g*/*E* per call. So the plugin waits for a later break whenever that is lower there.
+
+It stays quiet for the first three turns of a session (too little to measure), while a reset is queued, while the loop guard
+holds, and while the off switch is on. Set **Say when a reset pays** to off in the plugin's settings to keep resets manual.
 
 ### What it refuses, and why
 

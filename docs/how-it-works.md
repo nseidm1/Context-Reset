@@ -1,17 +1,19 @@
 # How it works
 
 Context Reset is one hooks module, [`hooks/register.ts`](../hooks/register.ts), over a file of plain decisions,
-[`src/core.mjs`](../src/core.mjs). The module listens to five of Claude Code's events and does only what the decisions say.
+[`src/core.mjs`](../src/core.mjs). The module listens to seven of Claude Code's events and does only what the decisions say.
 
-## The five events
+## The seven events
 
 | Event | What the plugin does |
 | --- | --- |
 | `session.start` | Registers the `reset` tool, with the handoff path from the settings in its description, so the model knows where to write |
 | `turn.start` | Notes when the turn began, per session. A handoff counts only if it was written after this |
+| `turn.step` | Counts the main loop's model requests this turn (a subagent's requests are not counted) |
+| `classic.Stop` | Asks `adviceOf()` whether a reset pays now. If it does, holds the turn open once with the advice; the session decides whether it is at a safe break |
 | `tool.call` on `mcp__context-reset__reset` | Asks `decide()`. A refusal goes back to the model with its reason. An acceptance stores a pending reset, keyed by the session |
-| `turn.complete` | If this session has a pending reset that is fresh (under 30 minutes) and not yet run: marks it run, counts it for the loop guard, and runs `/clear` from a short timer |
-| `session.end` with reason `clear` | If the ending session's pending reset has run: deletes it, and submits the one resume prompt from `resumeTextOf()` |
+| `turn.complete` | Books the turn (its calls and the context it ended at). Then, if this session has a pending reset that is fresh (under 30 minutes) and not yet run: marks it run, counts it for the loop guard, and runs `/clear` from a short timer |
+| `session.end` with reason `clear` | If the ending session's pending reset has run: deletes it, notes that the next session in this folder measures the reopened context, and submits the one resume prompt from `resumeTextOf()` |
 
 Two details carry the design:
 
@@ -26,6 +28,25 @@ Two details carry the design:
 Resets are counted per project folder, not per session, because every `/clear` begins a new session id. After `maxPerHour`
 resets (3) inside an hour, another is refused until the newest is `minSpacingMinutes` (20) old. Once it is, a reset is always
 allowed again, so a burst of quick resets locks the session out for at most twenty minutes, never a full hour.
+
+## When a reset pays
+
+`planOf()` in `src/core.mjs` is the whole rule, with every input measured:
+
+| Input | Where it comes from |
+| --- | --- |
+| Context now | `$.session.usage()` at the end of the turn: the tokens the last request was answered over |
+| Context a reset reopens at (`after`) | The first turn's context in sessions a resume opened in this folder (median of the last 5). Before any is measured: this session's smallest context plus 3,000 tokens for the handoff. Both read high, so the advice leans towards fewer resets |
+| Calls until the next break (`H`) | This session's median model requests per turn, over its last 20 turns |
+| Growth per call (`g`) | The median of each turn's added context over its requests. A drop (a compaction) is skipped |
+
+With `E` = context now − `after`, a reset **saves** `E × H` tokens of re-reading and **costs** `after × 12.5`: writing the
+reopened context to the prompt cache costs 1.25 times the base input price, and reading it costs 0.1 times. It pays when it
+saves more than it costs. It waits for a later break when that break is cheaper per call: a cycle that resets at `E` tokens
+of old context costs `E/2 + cost·g/E` per call, so resetting now wins only if `E·(E + g·H) ≥ 2·cost·g`.
+
+The advice is given at most once a turn, never while the Stop hook is already holding the turn open, and not at all for
+the first three turns, while a reset is queued, while the loop guard holds, or while the off switch is on.
 
 ## What survives a reset
 

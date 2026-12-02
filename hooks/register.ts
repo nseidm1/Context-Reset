@@ -1,5 +1,17 @@
 import type { Register } from 'claude-code';
-import { decide, isDue, resolveIn, resumeTextOf, recentOf, settingsOf } from '../src/core.mjs';
+import {
+  adviceOf,
+  cappedUntil,
+  decide,
+  isDue,
+  recordReopen,
+  recordTurn,
+  resolveIn,
+  resumeTextOf,
+  recentOf,
+  settingsOf,
+  STALE_MS,
+} from '../src/core.mjs';
 
 // context-reset: a session clears its own context at a safe break and picks up where it left off.
 //
@@ -9,17 +21,50 @@ import { decide, isDue, resolveIn, resumeTextOf, recentOf, settingsOf } from '..
 //   4. session.end with reason 'clear': one prompt brings the session back, naming the handoff, the jobs and the next step.
 //
 // Background work survives an in-place /clear, so its notices reach the new context; the resume says to expect them.
-// The decisions (what the tool accepts, the loop guard, the resume text) are src/core.mjs, tested without an engine.
+//
+// When a reset pays, the session is told so at the end of a turn (the Stop hook, once a turn): the plugin measures the
+// context, the calls a turn takes and the growth per call, and weighs the re-reading a reset saves against the cost of
+// reopening. The session still decides whether it is at a safe break.
+//
+// The decisions (what the tool accepts, the loop guard, the resume text, the break-even) are src/core.mjs, tested without
+// an engine.
 
 const TOOL = 'reset';
+
+// Resets are counted per project folder, so the loop guard holds across the new session each /clear begins.
+const cyclesKey = (cwd: string) => 'cycles:' + cwd;
+const pendingKey = (sessionId: string) => 'pending:' + sessionId;
+// The measured turns of a session, and the context sessions reopened at after a reset in a folder.
+const turnsKey = (sessionId: string) => 'turns:' + sessionId;
+const reopensKey = (cwd: string) => 'reopens:' + cwd;
+const awaitingKey = (cwd: string) => 'awaiting-reopen:' + cwd;
+
+// The tokens the last request was answered over; 0 when the engine has no reading.
+async function contextNow($: any): Promise<number> {
+  const usage = await $.session.usage().catch(() => null);
+  return Number(usage?.context?.tokens) || 0;
+}
+
+// Book a finished main-loop turn: its calls and the context it ended at. The first turn of a session a resume opened is
+// also booked as what a reset in that folder reopens at (high by the work that turn did, so the advice leans to fewer resets).
+async function measureTurn($: any, sessionId: string, calls: number): Promise<void> {
+  const ctx = await contextNow($);
+  if (!ctx) return;
+  const history = (await $.store.get(turnsKey(sessionId))) ?? [];
+  await $.store.set(turnsKey(sessionId), recordTurn(history, { calls, ctx }));
+  const cwd = await $.session.cwd();
+  const awaiting: any = await $.store.get(awaitingKey(cwd));
+  if (awaiting && awaiting.from !== sessionId && Date.now() - awaiting.at < STALE_MS) {
+    await $.store.delete(awaitingKey(cwd));
+    await $.store.set(reopensKey(cwd), recordReopen((await $.store.get(reopensKey(cwd))) ?? [], ctx));
+  }
+}
 
 export const register: Register = (on, options) => {
   const settings = settingsOf(options);
   const turnStart = new Map<string, number>();
-
-  // Resets are counted per project folder, so the loop guard holds across the new session each /clear begins.
-  const cyclesKey = (cwd: string) => 'cycles:' + cwd;
-  const pendingKey = (sessionId: string) => 'pending:' + sessionId;
+  const callsThisTurn = new Map<string, number>();
+  const advisedTurn = new Set<string>();
 
   on('session.start', async ($, e, next) => {
     await $.tool.register({
@@ -58,8 +103,48 @@ export const register: Register = (on, options) => {
   });
 
   on('turn.start', async ($, e, next) => {
-    turnStart.set(String(await $.session.id()), Date.now());
+    const sessionId = String(await $.session.id());
+    turnStart.set(sessionId, Date.now());
+    callsThisTurn.set(sessionId, 0);
+    advisedTurn.delete(sessionId);
     return next(e);
+  });
+
+  // One model request of the main loop; a subagent's requests are its own and are not counted.
+  on('turn.step', async function* ($, e: any, next) {
+    if (!e.agentId) {
+      const sessionId = String(await $.session.id());
+      callsThisTurn.set(sessionId, (callsThisTurn.get(sessionId) ?? 0) + 1);
+    }
+    return yield* next(e);
+  });
+
+  // The end of the main loop's turn: if a reset pays now, say so once, and let the session decide.
+  on('classic.Stop', async ($, e: any, next) => {
+    const result: any = await next(e);
+    if (result?.block || e.stop_hook_active) return result;
+    try {
+      const sessionId = String(await $.session.id());
+      if (advisedTurn.has(sessionId)) return result;
+      const cwd = await $.session.cwd();
+      const now = Date.now();
+      const verdict = adviceOf({
+        ctxTokens: await contextNow($),
+        history: (await $.store.get(turnsKey(sessionId))) ?? [],
+        reopens: (await $.store.get(reopensKey(cwd))) ?? [],
+        handoffPath: resolveIn(cwd, settings.handoffFile),
+        settings,
+        isOff: await $.fs.exists(resolveIn(cwd, settings.offFile)),
+        pending: isDue(await $.store.get(pendingKey(sessionId)), now),
+        capped: !!cappedUntil((await $.store.get(cyclesKey(cwd))) ?? [], now, settings),
+      });
+      if (!verdict.advice) return result;
+      advisedTurn.add(sessionId);
+      return { ...result, block: verdict.advice };
+    } catch {
+      // Advice is a convenience: when it cannot be worked out, the turn ends as it would have.
+      return result;
+    }
   });
 
   on('tool.call', { tool: 'mcp__context-reset__reset' }, async ($, e: any) => {
@@ -92,6 +177,11 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e);
     const sessionId = String(await $.session.id());
+    if (!(e as any).agentId) {
+      const calls = callsThisTurn.get(sessionId) || 1;
+      callsThisTurn.set(sessionId, 0);
+      await measureTurn($, sessionId, calls);
+    }
     const pending: any = await $.store.get(pendingKey(sessionId));
     if (!isDue(pending, Date.now())) return result;
     await $.store.set(pendingKey(sessionId), { ...pending, cleared: true });
@@ -110,6 +200,9 @@ export const register: Register = (on, options) => {
     const pending: any = await $.store.get(pendingKey(String(e.sessionId)));
     if (!pending || !pending.cleared) return result;
     await $.store.delete(pendingKey(String(e.sessionId)));
+    await $.store.delete(turnsKey(String(e.sessionId)));
+    // The session the resume opens measures what a reset here costs: its first turn's context.
+    await $.store.set(awaitingKey(pending.cwd), { from: String(e.sessionId), at: Date.now() });
     const text = resumeTextOf(pending, settings);
     $.clock.after(500, () => {
       void $.prompt.submit({ text });
