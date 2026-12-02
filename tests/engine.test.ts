@@ -50,3 +50,35 @@ test('the off switch refuses every reset', async ($, on) => {
   } as any);
   expect(String(result.deny ?? result.text)).toContain('switched off');
 });
+
+// Two roles in one folder: the main handoff and one more, each with its own resume line.
+const SHARED = { options: { resumeNote: 'Run start.', handoffs: 'Public/H.md => consultant start' } };
+const EXTRA = CWD + '/Public/H.md';
+
+test(
+  'with more handoff files, a path that is none of them is refused, and every one is named',
+  SHARED,
+  async ($, on) => {
+    engine(on, {});
+    const result: any = await $.tool.call({
+      tool: 'mcp__context-reset__reset',
+      handoff: CWD + '/elsewhere.md',
+      next: 'Carry on',
+      background: [],
+    } as any);
+    const text = String(result.deny ?? result.text);
+    expect(text).toContain(HANDOFF);
+    expect(text).toContain(EXTRA + ' (resumes with: consultant start)');
+  },
+);
+
+test('the extra handoff a call names is the file that is checked', SHARED, async ($, on) => {
+  engine(on, { [HANDOFF]: { mtimeMs: Date.now() } });
+  const result: any = await $.tool.call({
+    tool: 'mcp__context-reset__reset',
+    handoff: EXTRA,
+    next: 'Carry on',
+    background: [],
+  } as any);
+  expect(String(result.deny ?? result.text)).toContain('there is no handoff at ' + EXTRA);
+});

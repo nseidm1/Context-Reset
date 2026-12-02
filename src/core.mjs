@@ -15,6 +15,7 @@ export const DEFAULTS = Object.freeze({
   minSpacingMinutes: 20,
   resumeNote: '',
   advise: true,
+  handoffs: Object.freeze([]),
 });
 
 // The break-even. A reset costs one cache write of the context the session reopens at (the base prompt, the resume, the
@@ -40,7 +41,50 @@ export function settingsOf(options = {}) {
     minSpacingMinutes: count(options.minSpacingMinutes, DEFAULTS.minSpacingMinutes, 0),
     resumeNote: typeof options.resumeNote === 'string' ? options.resumeNote.trim() : DEFAULTS.resumeNote,
     advise: options.advise === false || options.advise === 'false' ? false : DEFAULTS.advise,
+    handoffs: extraHandoffsOf(options.handoffs),
   };
+}
+
+// More handoff files, for a folder where sessions in different roles work side by side and each keeps its own handoff and
+// its own way of starting. Written as `path => resume line`, the entries separated by `;` or new lines; a path with no
+// `=>` adds no line to its resume. An entry with no path is skipped.
+export function extraHandoffsOf(text) {
+  if (typeof text !== 'string') return [];
+  const out = [];
+  for (const entry of text.split(/[;\n]/)) {
+    const at = entry.indexOf('=>');
+    const file = (at < 0 ? entry : entry.slice(0, at)).trim();
+    if (!file) continue;
+    out.push({ file, note: at < 0 ? '' : entry.slice(at + 2).trim() });
+  }
+  return out;
+}
+
+// Every handoff a session in this folder may reset from, absolute, each with the line its resume adds: the main handoff
+// file with resumeNote first, then the extra ones. A path named twice keeps its first entry.
+export function handoffsIn(cwd, settings) {
+  const all = [{ file: settings.handoffFile, note: settings.resumeNote }, ...(settings.handoffs || [])];
+  const seen = new Set();
+  const out = [];
+  for (const h of all) {
+    const path = resolveIn(cwd, h.file);
+    if (seen.has(path)) continue;
+    seen.add(path);
+    out.push({ path, note: h.note || '' });
+  }
+  return out;
+}
+
+// The handoff a call names, when it is one of this folder's; null otherwise.
+export function handoffOf(input, handoffs) {
+  const named = input && typeof input.handoff === 'string' ? input.handoff.trim() : '';
+  return (named && handoffs.find((h) => h.path === named)) || null;
+}
+
+// The handoff files, said in a sentence: one path, or each path with what its resume adds.
+export function handoffListOf(handoffs) {
+  if (handoffs.length === 1) return handoffs[0].path;
+  return 'one of ' + handoffs.map((h) => h.path + (h.note ? ` (resumes with: ${h.note})` : '')).join('; ');
 }
 
 // An absolute path for a file named relative to the session's folder.
@@ -75,20 +119,25 @@ export function cappedUntil(cycles, now, settings) {
 
 // Whether the reset tool may queue a reset. Every refusal says what to do instead.
 //   input       what the model passed: { handoff, next, background }
-//   handoffPath the handoff file this session uses, absolute
-//   stat        the handoff's { mtimeMs }, or null when it does not exist
+//   handoffs    the handoff files of this folder (handoffsIn); a lone handoffPath stands for one with resumeNote
+//   stat        the named handoff's { mtimeMs }, or null when it does not exist
+//   cycles      when earlier resets from that handoff ran (ms)
 //   turnStart   when the current turn began (ms), 0 when unknown
-//   cycles      when earlier resets ran (ms)
 //   isOff       whether the off switch file exists
-export function decide({ input, handoffPath, stat, turnStart, cycles, now, settings, isOff }) {
+export function decide({ input, handoffs, handoffPath, stat, turnStart, cycles, now, settings, isOff }) {
+  const list = handoffs || [{ path: handoffPath, note: settings.resumeNote }];
   if (isOff) return { deny: `context-reset is switched off: delete ${settings.offFile} to switch it back on.` };
   if (!input || typeof input !== 'object') return { deny: 'no input.' };
   if (typeof input.handoff !== 'string' || !input.handoff.trim()) {
-    return { deny: `no handoff: pass the path of the handoff you wrote this turn (${handoffPath}).` };
+    return { deny: `no handoff: pass the path of the handoff you wrote this turn (${handoffListOf(list)}).` };
   }
-  if (input.handoff.trim() !== handoffPath) {
-    return { deny: `the handoff is ${handoffPath} and nothing else: write the handoff there, then pass that path.` };
+  const picked = handoffOf(input, list);
+  if (!picked) {
+    return list.length === 1
+      ? { deny: `the handoff is ${list[0].path} and nothing else: write the handoff there, then pass that path.` }
+      : { deny: `the handoff is ${handoffListOf(list)}, and nothing else: write yours there, then pass that path.` };
   }
+  handoffPath = picked.path;
   if (typeof input.next !== 'string' || !input.next.trim()) {
     return { deny: 'no next step: say exactly what the session does first after the reset.' };
   }
@@ -111,6 +160,7 @@ export function decide({ input, handoffPath, stat, turnStart, cycles, now, setti
   return {
     pending: {
       handoff: handoffPath,
+      note: picked.note,
       next: input.next.trim(),
       background: input.background.map((b) => String(b)),
       remoteControl: input.remoteControl === true,
@@ -141,7 +191,8 @@ export function resumeTextOf(pending, settings) {
     'Background work still running when the context was cleared. It survived the /clear and its notices still arrive here: expect them, and do not start any of it again.',
     background,
   );
-  if (settings.resumeNote) lines.push(settings.resumeNote);
+  const note = typeof pending.note === 'string' ? pending.note : settings.resumeNote;
+  if (note) lines.push(note);
   lines.push(`Then continue: ${pending.next}`);
   return lines.join('\n');
 }
@@ -213,7 +264,8 @@ export function planOf({ ctxTokens, after, callsAhead, growth }) {
 }
 
 // Whether to tell the session, at the end of a turn, that a reset would pay now. Returns { advice } or { why }.
-export function adviceOf({ ctxTokens, history, reopens, handoffPath, settings, isOff, pending, capped }) {
+export function adviceOf({ ctxTokens, history, reopens, handoffs, handoffPath, settings, isOff, pending, capped }) {
+  const where = handoffListOf(handoffs || [{ path: handoffPath, note: settings.resumeNote }]);
   if (!settings.advise) return { why: 'advice is switched off in the settings' };
   if (isOff) return { why: 'the off switch is on' };
   if (pending) return { why: 'a reset is already queued' };
@@ -231,7 +283,7 @@ export function adviceOf({ ctxTokens, history, reopens, handoffPath, settings, i
       `${k(m.after)}${m.afterMeasured ? ' (measured at earlier resets here)' : ''}; over the ${m.callsAhead} calls a turn ` +
       `takes in this session it saves ${big(plan.saved)} tokens of re-reading against ${big(plan.cost)} to reopen. ` +
       `If this is a safe break (nothing you need is only in your head, no change is half-made), write the handoff to ` +
-      `${handoffPath} now, call the reset tool, and end your turn. If it is not, end your turn as you were going to: ` +
+      `${where} now, call the reset tool, and end your turn. If it is not, end your turn as you were going to: ` +
       `this comes back at a later turn end while a reset still pays.`,
   };
 }

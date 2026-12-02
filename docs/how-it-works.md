@@ -7,7 +7,7 @@ Context Reset is one hooks module, [`hooks/register.ts`](../hooks/register.ts), 
 
 | Event | What the plugin does |
 | --- | --- |
-| `session.start` | Registers the `reset` tool, with the handoff path from the settings in its description, so the model knows where to write |
+| `session.start` | Registers the `reset` tool, with the handoff path from the settings in its description (every one of them, with what each resume adds, when `handoffs` lists more), so the model knows where to write |
 | `turn.start` | Notes when the turn began, per session. A handoff counts only if it was written after this |
 | `turn.step` | Counts the main loop's model requests this turn (a subagent's requests are not counted) |
 | `classic.Stop` | Asks `adviceOf()` whether a reset pays now. If it does, holds the turn open once with the advice; the session decides whether it is at a safe break |
@@ -25,7 +25,9 @@ Two details carry the design:
 
 ## The loop guard
 
-Resets are counted per project folder, not per session, because every `/clear` begins a new session id. After `maxPerHour`
+Resets are counted per handoff file, not per session, because every `/clear` begins a new session id. The handoff is an
+absolute path, so the count is per folder too, and where `handoffs` gives sessions in one folder files of their own, one
+session's resets never hold another's. After `maxPerHour`
 resets (3) inside an hour, another is refused until the newest is `minSpacingMinutes` (20) old. Once it is, a reset is always
 allowed again, so a burst of quick resets locks the session out for at most twenty minutes, never a full hour.
 

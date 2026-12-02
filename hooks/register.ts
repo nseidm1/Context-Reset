@@ -3,6 +3,9 @@ import {
   adviceOf,
   cappedUntil,
   decide,
+  handoffListOf,
+  handoffOf,
+  handoffsIn,
   isDue,
   recordReopen,
   recordTurn,
@@ -31,8 +34,9 @@ import {
 
 const TOOL = 'reset';
 
-// Resets are counted per project folder, so the loop guard holds across the new session each /clear begins.
-const cyclesKey = (cwd: string) => 'cycles:' + cwd;
+// Resets are counted per handoff file (an absolute path, so per folder too), so the loop guard holds across the new
+// session each /clear begins, and sessions in one folder that keep different handoffs do not hold each other back.
+const cyclesKey = (handoffPath: string) => 'cycles:' + handoffPath;
 const pendingKey = (sessionId: string) => 'pending:' + sessionId;
 // The measured turns of a session, and the context sessions reopened at after a reset in a folder.
 const turnsKey = (sessionId: string) => 'turns:' + sessionId;
@@ -66,23 +70,24 @@ export const register: Register = (on, options) => {
   const callsThisTurn = new Map<string, number>();
   const advisedTurn = new Set<string>();
 
-  on('session.start', async ($, e, next) => {
+  on('session.start', async ($, e: any, next) => {
+    const cwd = String(e?.cwd || (await $.session.cwd().catch(() => '')) || '');
+    const where = cwd ? handoffListOf(handoffsIn(cwd, settings)) : settings.handoffFile + ' in the session folder';
     await $.tool.register({
       name: TOOL,
       isDeferred: false,
       description:
         'Reset this session IN PLACE at a safe break: when this turn ends its conversation is cleared, and one prompt brings it back ' +
         'with the handoff, the background work still running and the next step. FIRST write the handoff file THIS turn (' +
-        settings.handoffFile +
-        ' in the session folder): the exact next step first, then what is running and where each result lands, what is waiting on a ' +
+        where +
+        '): the exact next step first, then what is running and where each result lands, what is waiting on a ' +
         'person, and what changed. Then call this, and end the turn.',
       inputSchema: {
         type: 'object',
         properties: {
           handoff: {
             type: 'string',
-            description:
-              'Absolute path of the handoff written this turn (' + settings.handoffFile + ' in the session folder).',
+            description: 'Absolute path of the handoff written this turn (' + where + ').',
           },
           next: { type: 'string', description: 'The exact next step to take after the reset.' },
           background: {
@@ -128,15 +133,21 @@ export const register: Register = (on, options) => {
       if (advisedTurn.has(sessionId)) return result;
       const cwd = await $.session.cwd();
       const now = Date.now();
+      const handoffs = handoffsIn(cwd, settings);
+      // Held only when every handoff here is held: the session may be the one whose guard is clear.
+      let capped = true;
+      for (const h of handoffs) {
+        if (!cappedUntil((await $.store.get(cyclesKey(h.path))) ?? [], now, settings)) capped = false;
+      }
       const verdict = adviceOf({
         ctxTokens: await contextNow($),
         history: (await $.store.get(turnsKey(sessionId))) ?? [],
         reopens: (await $.store.get(reopensKey(cwd))) ?? [],
-        handoffPath: resolveIn(cwd, settings.handoffFile),
+        handoffs,
         settings,
         isOff: await $.fs.exists(resolveIn(cwd, settings.offFile)),
         pending: isDue(await $.store.get(pendingKey(sessionId)), now),
-        capped: !!cappedUntil((await $.store.get(cyclesKey(cwd))) ?? [], now, settings),
+        capped,
       });
       if (!verdict.advice) return result;
       advisedTurn.add(sessionId);
@@ -150,13 +161,14 @@ export const register: Register = (on, options) => {
   on('tool.call', { tool: 'mcp__context-reset__reset' }, async ($, e: any) => {
     const sessionId = String(await $.session.id());
     const cwd = await $.session.cwd();
-    const handoffPath = resolveIn(cwd, settings.handoffFile);
+    const handoffs = handoffsIn(cwd, settings);
+    const picked = handoffOf(e, handoffs);
     const now = Date.now();
-    const stat = await $.fs.stat(handoffPath).catch(() => null);
-    const cycles = ((await $.store.get(cyclesKey(cwd))) as number[] | undefined) ?? [];
+    const stat = picked ? await $.fs.stat(picked.path).catch(() => null) : null;
+    const cycles = picked ? (((await $.store.get(cyclesKey(picked.path))) as number[] | undefined) ?? []) : [];
     const verdict = decide({
       input: e,
-      handoffPath,
+      handoffs,
       stat,
       turnStart: turnStart.get(sessionId) ?? 0,
       cycles,
@@ -169,7 +181,7 @@ export const register: Register = (on, options) => {
     return {
       result:
         'Reset queued: the conversation is cleared when this turn ends, then a prompt brings back ' +
-        handoffPath +
+        verdict.pending.handoff +
         '. End your turn now.',
     };
   }).catch(() => ({ deny: 'context-reset: its guard failed, so nothing was queued.' }));
@@ -186,8 +198,8 @@ export const register: Register = (on, options) => {
     if (!isDue(pending, Date.now())) return result;
     await $.store.set(pendingKey(sessionId), { ...pending, cleared: true });
     const now = Date.now();
-    const cycles = recentOf(((await $.store.get(cyclesKey(pending.cwd))) as number[] | undefined) ?? [], now);
-    await $.store.set(cyclesKey(pending.cwd), [...cycles, now]);
+    const cycles = recentOf(((await $.store.get(cyclesKey(pending.handoff))) as number[] | undefined) ?? [], now);
+    await $.store.set(cyclesKey(pending.handoff), [...cycles, now]);
     $.clock.after(250, () => {
       void $.command.run({ command: 'clear' });
     });

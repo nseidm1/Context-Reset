@@ -173,6 +173,28 @@ Set in `/config`, under the plugin, or in `settings.json` under `pluginConfigs["
 | `maxPerHour` | `3` | Resets in an hour before the spacing below applies |
 | `minSpacingMinutes` | `20` | Past that count, how old the newest reset must be before another is allowed |
 | `resumeNote` | empty | A line added to every resume prompt, such as a command your project runs at the top of a session |
+| `handoffs` | empty | More handoff files, each with its own resume line, for a folder shared by sessions in different roles (below) |
+| `advise` | on | At the end of a turn, say when a reset pays |
+
+### Several roles in one folder
+
+When sessions in different roles work in the same folder, each keeps its own handoff and starts its own way. List the
+extra ones in `handoffs`, as `path => resume line`, separated by `;`:
+
+```json
+"pluginConfigs": {
+  "context-reset": {
+    "options": {
+      "handoffs": "review/HANDOFF.md => Run the review checklist first; ops/HANDOFF.md => Read ops/RUNBOOK.md first",
+      "advise": false
+    }
+  }
+}
+```
+
+A session resets from whichever of them it wrote this turn, and its resume adds that file's line instead of `resumeNote`
+(which stays the main handoff's). The loop guard counts each file on its own. Where headless agents also work in the
+folder, switching `advise` off keeps the advice from holding their turns open.
 
 ### Remote Control
 

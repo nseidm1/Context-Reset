@@ -7,6 +7,8 @@ import {
   STALE_MS,
   cappedUntil,
   decide,
+  extraHandoffsOf,
+  handoffsIn,
   isDue,
   recentOf,
   resolveIn,
@@ -80,6 +82,54 @@ test('every refusal names its reason and what to do instead', () => {
   }
 });
 
+test('more handoff files: written as path => resume line, separated by ; or new lines', () => {
+  assert.deepEqual(extraHandoffsOf(' Public/HANDOFF.md => consultant start ;\nnotes/b.md\n; => orphan line ;'), [
+    { file: 'Public/HANDOFF.md', note: 'consultant start' },
+    { file: 'notes/b.md', note: '' },
+  ]);
+  assert.deepEqual(extraHandoffsOf(undefined), []);
+  assert.deepEqual(settingsOf({ handoffs: 'a.md => go' }).handoffs, [{ file: 'a.md', note: 'go' }]);
+});
+
+test('the handoffs of a folder: the main one with resumeNote first, then the extra ones, each path once', () => {
+  const s = settingsOf({
+    resumeNote: 'Run start.',
+    handoffs: 'Public/H.md => consultant start; .claude/HANDOFF.md => dup',
+  });
+  assert.deepEqual(handoffsIn('/work/project', s), [
+    { path: HANDOFF, note: 'Run start.' },
+    { path: '/work/project/Public/H.md', note: 'consultant start' },
+  ]);
+});
+
+test('two roles in one folder: each resets from its own handoff, and resumes with its own line', () => {
+  const s = settingsOf({ resumeNote: 'Run start.', handoffs: 'Public/H.md => consultant start' });
+  const handoffs = handoffsIn('/work/project', s);
+  const other = '/work/project/Public/H.md';
+  const mine = decide(
+    good({ settings: s, handoffs, handoffPath: undefined, input: { ...good().input, handoff: other } }),
+  );
+  assert.ok(mine.pending, JSON.stringify(mine));
+  assert.equal(mine.pending.handoff, other);
+  const text = resumeTextOf(mine.pending, s);
+  assert.match(text, /consultant start/);
+  assert.doesNotMatch(text, /Run start\./);
+  const main = decide(good({ settings: s, handoffs, handoffPath: undefined }));
+  assert.equal(main.pending.handoff, HANDOFF);
+  assert.match(resumeTextOf(main.pending, s), /Run start\./);
+  assert.doesNotMatch(resumeTextOf(main.pending, s), /consultant start/);
+  const elsewhere = decide(good({ settings: s, handoffs, input: { ...good().input, handoff: '/work/project/x.md' } }));
+  assert.match(elsewhere.deny, /one of .*HANDOFF\.md.*Public\/H\.md \(resumes with: consultant start\)/);
+});
+
+test('a reset queued before this version (no note of its own) still resumes with resumeNote', () => {
+  const { note, ...old } = decide(good()).pending;
+  assert.match(
+    resumeTextOf(old, settingsOf({ resumeNote: 'Run make bootstrap first.' })),
+    /Run make bootstrap first\./,
+  );
+});
+
 test('an empty background list is accepted, and said as none on resume', () => {
   const v = decide(good({ input: { ...good().input, background: [] } }));
   assert.ok(v.pending);
@@ -116,8 +166,10 @@ test('a queued reset runs only while fresh and not yet cleared', () => {
 });
 
 test('the resume prompt names the handoff, each job, the next step, and Remote Control only when asked', () => {
-  const p = decide(good({ input: { ...good().input, remoteControl: true } })).pending;
-  const text = resumeTextOf(p, settingsOf({ resumeNote: 'Run make bootstrap first.' }));
+  // The resume line is fixed when the reset is queued, from the handoff it names.
+  const s = settingsOf({ resumeNote: 'Run make bootstrap first.' });
+  const p = decide(good({ settings: s, input: { ...good().input, remoteControl: true } })).pending;
+  const text = resumeTextOf(p, s);
   assert.match(text, /^CONTEXT RESET RESUME/);
   assert.ok(text.includes(`Read the handoff with the Read tool, all of it, before anything else: ${HANDOFF}`));
   assert.ok(text.includes('- b1: npm test, result in test.log'));

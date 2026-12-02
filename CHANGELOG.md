@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (2026-12-02)
+
+- Several roles in one folder. New setting **More handoff files** (`handoffs`): extra handoff files, each with its own resume
+  line, as `path => resume line` separated by `;`. A session resets from whichever it wrote this turn, and resumes with that
+  file's line. The tool's description, its refusals and the advice name every file.
+- The loop guard counts resets per handoff file, so sessions in one folder with handoffs of their own do not hold each other
+  back. Resets counted by an earlier version are not carried over: the guard starts empty once.
+- A reset's resume line is fixed when it is queued, from the handoff it names.
+
 ## 1.1.0 (2026-12-02)
 
 - The session is told when a reset pays. At the end of a turn the plugin weighs the re-reading a reset saves over the calls

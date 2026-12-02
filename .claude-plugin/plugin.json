@@ -1,6 +1,6 @@
 {
   "name": "context-reset",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote, so long sessions stop re-reading a huge history every turn.",
   "author": { "name": "Family Office" },
   "homepage": "https://github.com/nseidm1/Context-Reset#readme",
@@ -13,6 +13,12 @@
       "title": "Handoff file",
       "description": "Where the session writes its handoff before a reset, relative to the session folder.",
       "default": ".claude/HANDOFF.md"
+    },
+    "handoffs": {
+      "type": "string",
+      "title": "More handoff files",
+      "description": "For a folder shared by sessions in different roles: more handoff files, each with its own resume line, as path => resume line, separated by ; (for example: notes/review.md => Run the review checklist first). A session resets from whichever of them it wrote this turn.",
+      "default": ""
     },
     "offFile": {
       "type": "string",
