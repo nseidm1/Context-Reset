@@ -1,4 +1,6 @@
 import type { Register } from 'claude-code';
+import { update } from 'claude-code';
+import type { Turn } from '../types';
 import {
   adviceOf,
   cappedUntil,
@@ -43,6 +45,17 @@ const turnsKey = (sessionId: string) => 'turns:' + sessionId;
 const reopensKey = (folder: string) => 'reopens:' + folder;
 const awaitingKey = (folder: string) => 'awaiting-reopen:' + folder;
 
+// The main loop's current turn, kept in the session's state rather than in this module: a reload of the plugin's code (saving
+// its settings does one) starts the module's own variables over in the middle of a turn, and a turn start forgotten that way
+// refused every handoff for the rest of the turn as not written this turn.
+const TURN = { plugin: 'context-reset', key: 'turn' } as const;
+const NO_TURN: Turn = { start: 0, calls: 0, advised: false };
+
+async function turnOf($: any): Promise<Turn> {
+  const { value } = await $.state.get(TURN);
+  return value ?? NO_TURN;
+}
+
 // The session's folder, which every path and per-folder key is read against: its project root, where it started or where
 // /cd or a worktree move took it. A `cd` in the session's shell does not move it, so the handoff, the off switch and the loop
 // guard stay where they were while the session works in a subfolder ($.session.cwd() follows the shell, and in a subagent's
@@ -80,9 +93,6 @@ async function measureTurn($: any, sessionId: string, calls: number): Promise<vo
 
 export const register: Register = (on, options) => {
   const settings = settingsOf(options);
-  const turnStart = new Map<string, number>();
-  const callsThisTurn = new Map<string, number>();
-  const advisedTurn = new Set<string>();
 
   on('session.start', async ($, e: any, next) => {
     const folder = (await folderOf($).catch(() => '')) || String(e?.cwd || '');
@@ -123,20 +133,16 @@ export const register: Register = (on, options) => {
     return next(e);
   });
 
-  on('turn.start', async ($, e, next) => {
-    const sessionId = String(await $.session.id());
-    turnStart.set(sessionId, Date.now());
-    callsThisTurn.set(sessionId, 0);
-    advisedTurn.delete(sessionId);
+  // The main loop's turn alone: every hook hears a subagent's turn start too, and one started after the handoff was written
+  // made it look older than the turn.
+  on('turn.start', async ($, e: any, next) => {
+    if (e.agentId === undefined) await $.state.set(TURN, { start: Date.now(), calls: 0, advised: false });
     return next(e);
   });
 
   // One model request of the main loop; a subagent's requests are its own and are not counted.
   on('turn.step', async function* ($, e: any, next) {
-    if (!e.agentId) {
-      const sessionId = String(await $.session.id());
-      callsThisTurn.set(sessionId, (callsThisTurn.get(sessionId) ?? 0) + 1);
-    }
+    if (!e.agentId) await update($, TURN, (t) => ({ ...(t ?? NO_TURN), calls: (t?.calls ?? 0) + 1 }));
     return yield* next(e);
   });
 
@@ -146,7 +152,7 @@ export const register: Register = (on, options) => {
     if (result?.block || e.stop_hook_active) return result;
     try {
       const sessionId = String(await $.session.id());
-      if (advisedTurn.has(sessionId)) return result;
+      if ((await turnOf($)).advised) return result;
       const folder = await folderOf($);
       const now = Date.now();
       const handoffs = handoffsIn(folder, settings);
@@ -166,7 +172,7 @@ export const register: Register = (on, options) => {
         capped,
       });
       if (!verdict.advice) return result;
-      advisedTurn.add(sessionId);
+      await update($, TURN, (t) => ({ ...(t ?? NO_TURN), advised: true }));
       return { ...result, block: verdict.advice };
     } catch {
       // Advice is a convenience: when it cannot be worked out, the turn ends as it would have.
@@ -186,7 +192,7 @@ export const register: Register = (on, options) => {
       input: e,
       handoffs,
       stat,
-      turnStart: turnStart.get(sessionId) ?? 0,
+      turnStart: (await turnOf($)).start,
       cycles,
       now,
       settings,
@@ -205,12 +211,12 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e);
+    // A subagent's run ending is not the turn ending: the clear waits for the main loop's.
+    if ((e as any).agentId) return result;
     const sessionId = String(await $.session.id());
-    if (!(e as any).agentId) {
-      const calls = callsThisTurn.get(sessionId) || 1;
-      callsThisTurn.set(sessionId, 0);
-      await measureTurn($, sessionId, calls);
-    }
+    const calls = (await turnOf($)).calls || 1;
+    await update($, TURN, (t) => ({ ...(t ?? NO_TURN), calls: 0 }));
+    await measureTurn($, sessionId, calls);
     const pending: any = await $.store.get(pendingKey(sessionId));
     if (!isDue(pending, Date.now())) return result;
     await $.store.set(pendingKey(sessionId), { ...pending, cleared: true });

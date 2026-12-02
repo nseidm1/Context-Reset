@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2 (2026-12-02)
+
+- A reload in the middle of a turn no longer refuses the handoff. The turn's start, its model requests and whether the
+  session was already advised were kept in the module, which a reload of the plugin's code (saving its settings does one)
+  starts over; every handoff was then refused as not written this turn, the turn's requests were under-counted, and the
+  advice could come twice. They are now kept in the session's state, which a reload leaves in place.
+- A subagent's run no longer restarts the turn. Every hook hears a subagent's turn start, and one started after the handoff
+  was written made the handoff look older than the turn. Only the main loop's turn counts now, and only its end clears the
+  context.
+
 ## 1.2.1 (2026-12-02)
 
 - Paths stay in the session's folder after a `cd`. The handoff, the off switch and the loop guard were read against the

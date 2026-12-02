@@ -1,11 +1,12 @@
 {
   "name": "context-reset",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "A Claude Code session clears its own context at a safe break and resumes from a handoff it wrote, so long sessions stop re-reading a huge history every turn.",
   "author": { "name": "Family Office" },
   "homepage": "https://github.com/nseidm1/Context-Reset#readme",
   "repository": "https://github.com/nseidm1/Context-Reset",
   "license": "Apache-2.0",
+  "types": "./types/index.d.ts",
   "keywords": ["context", "clear", "handoff", "tokens", "cost", "long-running", "agents"],
   "userConfig": {
     "handoffFile": {

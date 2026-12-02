@@ -9,6 +9,7 @@ const HANDOFF = CWD + '/.claude/HANDOFF.md';
 // `shell` is where the session's shell is now; the session's root stays CWD unless `root` is false (a build without one).
 function engine(on: any, files: Record<string, { mtimeMs: number }>, shell = CWD, root = true) {
   mock.store(on);
+  on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }));
   on('session.id', () => ({ value: 'session-1' }));
   on('session.cwd', () => ({ value: shell }));
   if (root) on('session.root', () => ({ value: CWD }));
@@ -125,4 +126,44 @@ test('on a build without a session root, the folder the session runs in is used'
     background: [],
   } as any);
   expect(String(result.deny ?? result.text)).toContain(SHELL + '/.claude/HANDOFF.md');
+});
+
+// The turn's start is what makes a handoff "written this turn".
+// What the call answered: a refusal's reason, or the text the plugin returned.
+const said = (r: any) => JSON.stringify(r);
+
+const RESET = { tool: 'mcp__context-reset__reset', handoff: HANDOFF, next: 'Carry on', background: [] };
+
+// Spins until the clock has moved past `ms`, so a later event is strictly later than a file written at `ms`.
+function after(ms: number) {
+  for (let i = 0; Date.now() <= ms && i < 1e8; i++);
+}
+
+test('a handoff written after the turn began is accepted', async ($, on) => {
+  const files: Record<string, { mtimeMs: number }> = {};
+  engine(on, files);
+  await $.turn.start({ text: '', turnId: 't1' } as any);
+  files[HANDOFF] = { mtimeMs: Date.now() };
+  const result: any = await $.tool.call(RESET as any);
+  expect(said(result)).toContain('Reset queued');
+});
+
+test('after a reload in the middle of the turn, the turn start an earlier copy kept still counts', async ($, on) => {
+  // A reload starts the module over but leaves the session's state: this copy never heard the turn start.
+  const begun = Date.now() - 60_000;
+  on('state.get', () => ({ value: { value: { start: begun, calls: 3, advised: false }, version: 1 } }));
+  engine(on, { [HANDOFF]: { mtimeMs: Date.now() } });
+  const result: any = await $.tool.call(RESET as any);
+  expect(said(result)).toContain('Reset queued');
+});
+
+test('a subagent starting its run does not make the handoff older than the turn', async ($, on) => {
+  const files: Record<string, { mtimeMs: number }> = {};
+  engine(on, files);
+  await $.turn.start({ text: '', turnId: 't1' } as any);
+  files[HANDOFF] = { mtimeMs: Date.now() };
+  after(files[HANDOFF].mtimeMs);
+  await $.turn.start({ text: 'look something up', turnId: 't2', agentId: 'agent-1' } as any);
+  const result: any = await $.tool.call(RESET as any);
+  expect(said(result)).toContain('Reset queued');
 });
