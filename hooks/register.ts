@@ -8,6 +8,7 @@ import {
   handoffListOf,
   handoffOf,
   handoffsIn,
+  HANDOFF_TOKENS,
   isDue,
   recordReopen,
   recordTurn,
@@ -42,7 +43,8 @@ const cyclesKey = (handoffPath: string) => 'cycles:' + handoffPath;
 const pendingKey = (sessionId: string) => 'pending:' + sessionId;
 // The measured turns of a session, and the context sessions reopened at after a reset in a folder.
 const turnsKey = (sessionId: string) => 'turns:' + sessionId;
-const reopensKey = (folder: string) => 'reopens:' + folder;
+// ('opens:', not 'reopens:': figures kept under the old name were the first turn's end, many times what a reset reopens at.)
+const reopensKey = (folder: string) => 'opens:' + folder;
 const awaitingKey = (folder: string) => 'awaiting-reopen:' + folder;
 
 // The main loop's current turn, kept in the session's state rather than in this module: a reload of the plugin's code (saving
@@ -76,19 +78,28 @@ async function contextNow($: any): Promise<number> {
   return Number(usage?.context?.tokens) || 0;
 }
 
-// Book a finished main-loop turn: its calls and the context it ended at. The first turn of a session a resume opened is
-// also booked as what a reset in that folder reopens at (high by the work that turn did, so the advice leans to fewer resets).
+// Book what a reset in this folder reopens at: the context of the FIRST request of a session a resume opened, plus the
+// handoff it reads. Taken after that turn it held all the turn's work, and one long first turn (35 requests, 381k tokens,
+// where the session had opened at 88k) made every later reset look too dear, so sessions ran longer and the figure rose.
+async function measureReopen($: any, sessionId: string): Promise<void> {
+  const folder = await folderOf($);
+  const awaiting: any = await $.store.get(awaitingKey(folder));
+  if (!awaiting || awaiting.from === sessionId || Date.now() - awaiting.at >= STALE_MS) return;
+  const ctx = await contextNow($);
+  if (!ctx) return;
+  await $.store.delete(awaitingKey(folder));
+  await $.store.set(
+    reopensKey(folder),
+    recordReopen((await $.store.get(reopensKey(folder))) ?? [], ctx + HANDOFF_TOKENS),
+  );
+}
+
+// Book a finished main-loop turn: its calls and the context it ended at.
 async function measureTurn($: any, sessionId: string, calls: number): Promise<void> {
   const ctx = await contextNow($);
   if (!ctx) return;
   const history = (await $.store.get(turnsKey(sessionId))) ?? [];
   await $.store.set(turnsKey(sessionId), recordTurn(history, { calls, ctx }));
-  const folder = await folderOf($);
-  const awaiting: any = await $.store.get(awaitingKey(folder));
-  if (awaiting && awaiting.from !== sessionId && Date.now() - awaiting.at < STALE_MS) {
-    await $.store.delete(awaitingKey(folder));
-    await $.store.set(reopensKey(folder), recordReopen((await $.store.get(reopensKey(folder))) ?? [], ctx));
-  }
 }
 
 export const register: Register = (on, options) => {
@@ -142,14 +153,26 @@ export const register: Register = (on, options) => {
 
   // One model request of the main loop; a subagent's requests are its own and are not counted.
   on('turn.step', async function* ($, e: any, next) {
-    if (!e.agentId) await update($, TURN, (t) => ({ ...(t ?? NO_TURN), calls: (t?.calls ?? 0) + 1 }));
+    if (!e.agentId) {
+      await update($, TURN, (t) => ({ ...(t ?? NO_TURN), calls: (t?.calls ?? 0) + 1 }));
+      // The second request begins: the reading is still the first one's.
+      if ((await turnOf($)).calls === 2) {
+        try {
+          await measureReopen($, String(await $.session.id()));
+        } catch {
+          // A measurement is never worth a request.
+        }
+      }
+    }
     return yield* next(e);
   });
 
-  // The end of the main loop's turn: if a reset pays now, say so once, and let the session decide.
+  // The end of the main loop's turn: if a reset pays now, say so once, and let the session decide. Where another Stop hook
+  // already sends the turn on, the advice goes with its words: kept back until the turn could end by itself, it was never
+  // said in a project whose own hook speaks at most turn ends. A turn already sent on is let end.
   on('classic.Stop', async ($, e: any, next) => {
     const result: any = await next(e);
-    if (result?.block || e.stop_hook_active) return result;
+    if (e.stop_hook_active) return result;
     try {
       const sessionId = String(await $.session.id());
       if ((await turnOf($)).advised) return result;
@@ -173,7 +196,9 @@ export const register: Register = (on, options) => {
       });
       if (!verdict.advice) return result;
       await update($, TURN, (t) => ({ ...(t ?? NO_TURN), advised: true }));
-      return { ...result, block: verdict.advice };
+      const block =
+        typeof result?.block === 'string' && result.block ? result.block + '\n\n' + verdict.advice : verdict.advice;
+      return { ...result, block };
     } catch {
       // Advice is a convenience: when it cannot be worked out, the turn ends as it would have.
       return result;
@@ -216,6 +241,7 @@ export const register: Register = (on, options) => {
     const sessionId = String(await $.session.id());
     const calls = (await turnOf($)).calls || 1;
     await update($, TURN, (t) => ({ ...(t ?? NO_TURN), calls: 0 }));
+    if (calls === 1) await measureReopen($, sessionId);
     await measureTurn($, sessionId, calls);
     const pending: any = await $.store.get(pendingKey(sessionId));
     if (!isDue(pending, Date.now())) return result;

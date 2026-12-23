@@ -7,8 +7,8 @@ const CWD = '/work/project';
 const HANDOFF = CWD + '/.claude/HANDOFF.md';
 
 // `shell` is where the session's shell is now; the session's root stays CWD unless `root` is false (a build without one).
-function engine(on: any, files: Record<string, { mtimeMs: number }>, shell = CWD, root = true) {
-  mock.store(on);
+function engine(on: any, files: Record<string, { mtimeMs: number }>, shell = CWD, root = true, store = true) {
+  if (store) mock.store(on);
   on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }));
   on('session.id', () => ({ value: 'session-1' }));
   on('session.cwd', () => ({ value: shell }));
@@ -166,4 +166,43 @@ test('a subagent starting its run does not make the handoff older than the turn'
   await $.turn.start({ text: 'look something up', turnId: 't2', agentId: 'agent-1' } as any);
   const result: any = await $.tool.call(RESET as any);
   expect(said(result)).toContain('Reset queued');
+});
+
+// What a reset reopens at is read at the resumed session's first request, before its first turn's work is on top.
+test('a reset is measured at the first request of the session it opened, not after its first turn', async ($, on) => {
+  const kept: Record<string, unknown> = { ['awaiting-reopen:' + CWD]: { from: 'session-0', at: Date.now() } };
+  on('store.get', (_: unknown, e: any) => ({ value: kept[String(e.key)] }));
+  on('store.set', (_: unknown, e: any) => {
+    kept[String(e.key)] = e.value;
+    return { value: undefined };
+  });
+  on('store.delete', (_: unknown, e: any) => {
+    delete kept[String(e.key)];
+    return { value: undefined };
+  });
+  const readings = [0, 88_000, 240_000, 381_000];
+  let asked = 0;
+  on('session.usage', () => ({ value: { context: { tokens: readings[asked] } } }));
+  on('turn.step', async function* (_: unknown, e: any) {
+    asked++;
+    return { turnId: e.turnId, index: e.index, answer: 'ok', toolUses: [], stopReason: 'end_turn' };
+  });
+  engine(on, {}, CWD, true, false);
+  const step = async () => {
+    for await (const _ of ($ as any).turn.step({
+      turnId: 't1',
+      index: asked,
+      model: 'm',
+      messages: [],
+      tools: [],
+      system: '',
+    }))
+      void _;
+  };
+  await $.turn.start({ text: '', turnId: 't1' } as any);
+  await step();
+  expect(kept['opens:' + CWD]).toBeUndefined();
+  await step();
+  await step();
+  expect(kept['opens:' + CWD]).toEqual([91_000]);
 });

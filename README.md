@@ -116,7 +116,8 @@ The weighing uses only what it measures, never a fixed context size:
 - **Wait, if the next break is cheaper.** When the context grows by *g* tokens a call, resetting at *E* tokens of old context
   costs *E*/2 + cost·*g*/*E* per call. So the plugin waits for a later break whenever that is lower there.
 
-It stays quiet for the first three turns of a session (too little to measure), while a reset is queued, while the loop guard
+It stays quiet for the first three turns of a session (too little to measure; one is enough once a reset in the folder has been
+measured), while a reset is queued, while the loop guard
 holds, and while the off switch is on. Set **Say when a reset pays** to off in the plugin's settings to keep resets manual.
 
 ### What it refuses, and why

@@ -286,3 +286,22 @@ test('no advice while the context is still small', () => {
   assert.equal(v.advice, undefined);
   assert.match(v.why, /not worth it yet/);
 });
+
+test('a session that ran far past its opening is told so, by what it opened at and not by what its first turn did', () => {
+  // A real session: opened at 88k, its first turn 35 requests long, and no advice up to 520k tokens.
+  const history = [
+    [35, 381191],
+    [5, 391821],
+    [8, 404302],
+    [6, 419560],
+    [13, 467245],
+    [6, 473235],
+    [2, 474842],
+    [3, 477243],
+    [16, 519504],
+  ].map(([calls, ctx]) => ({ calls, ctx }));
+  const at = (n, reopens) => adviceOf(advice({ ctxTokens: history[n - 1].ctx, history: history.slice(0, n), reopens }));
+  assert.ok(at(1, [91_000]).advice, 'after the first turn, where resets here were measured');
+  assert.ok(at(9, [91_000]).advice);
+  assert.match(at(9, [367_780, 473_986, 151_646, 309_893, 381_191]).why, /not worth it yet/);
+});

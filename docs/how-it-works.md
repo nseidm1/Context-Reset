@@ -38,7 +38,7 @@ allowed again, so a burst of quick resets locks the session out for at most twen
 | Input | Where it comes from |
 | --- | --- |
 | Context now | `$.session.usage()` at the end of the turn: the tokens the last request was answered over |
-| Context a reset reopens at (`after`) | The first turn's context in sessions a resume opened in this folder (median of the last 5). Before any is measured: this session's smallest context plus 3,000 tokens for the handoff. Both read high, so the advice leans towards fewer resets |
+| Context a reset reopens at (`after`) | The first request's context in sessions a resume opened in this folder, plus 3,000 tokens for the handoff (median of the last 5). Before any is measured: this session's smallest context plus the same 3,000, which reads high, so the advice leans towards fewer resets |
 | Calls until the next break (`H`) | This session's median model requests per turn, over its last 20 turns |
 | Growth per call (`g`) | The median of each turn's added context over its requests. A drop (a compaction) is skipped |
 

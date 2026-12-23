@@ -271,8 +271,10 @@ export function adviceOf({ ctxTokens, history, reopens, handoffs, handoffPath, s
   if (pending) return { why: 'a reset is already queued' };
   if (capped) return { why: 'the loop guard holds' };
   const m = measuresOf(history, reopens);
-  if (m.turns < MIN_TURNS || m.after == null || !m.callsAhead) {
-    return { why: `${m.turns} of ${MIN_TURNS} turns measured` };
+  // (Where resets here were measured, one turn is enough to weigh by: a long first turn can pass the point on its own.)
+  const need = m.afterMeasured ? 1 : MIN_TURNS;
+  if (m.turns < need || m.after == null || !m.callsAhead) {
+    return { why: `${m.turns} of ${need} turns measured` };
   }
   const plan = planOf({ ctxTokens, after: m.after, callsAhead: m.callsAhead, growth: m.growth });
   if (!plan.go) return { why: plan.why.join('; '), plan };

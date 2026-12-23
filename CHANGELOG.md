@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3 (2026-12-22)
+
+- What a reset reopens at is read at the resumed session's first request. It was read at the end of its first turn, with all
+  that turn's work on top: sessions that open at 88k tokens were booked at 152k to 474k, so every reset looked too dear, the
+  advice never came, sessions ran longer, and the figure rose again. Figures kept under the old rule are left behind.
+- The advice is said where another Stop hook speaks first: it goes with that hook's words. It used to be dropped, so a
+  project whose own hook sends most turns on never saw it.
+- Where resets in the folder were measured, one turn is enough to weigh by, instead of three.
+
 ## 1.2.2 (2026-12-02)
 
 - A reload in the middle of a turn no longer refuses the handoff. The turn's start, its model requests and whether the
